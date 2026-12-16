@@ -2,1454 +2,220 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>PlayTogether Workshop Companion</title>
-    
-    <meta name="apple-mobile-web-app-title" content="PT Workshop">
-    <meta name="application-name" content="PT Workshop">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>PlayTogether Companion 2.0 — Music Box Village</title>
+
+    <meta name="apple-mobile-web-app-title" content="PT Companion">
+    <meta name="application-name" content="PT Companion">
+    <meta name="theme-color" content="#0E0B14">
     <link rel="apple-touch-icon" href="apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="180x180" href="apple-touch-icon.png">
-    
-    <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@500;600;700&display=swap" rel="stylesheet">
-    
-    <style>
-        :root {
-            --bg-color: #18120B;               
-            --card-bg: #2A2016;                
-            --accent-gold: #F3C044;            
-            --accent-green: #5CB85C;           
-            --accent-green-glow: #4B934B;      
-            --text-light: #F4F4F5;
-            --accent-blue: #48C9B0;            
-            --accent-pet: #E2A970;             
-            --accent-crop: #E65100;            
-            --border-radius: 14px;
-            --bar-height: 60px;
-        }
 
-        * {
-            box-sizing: border-box;
-        }
-
-        /* Custom Dark Scrollbars for Webkit */
-        ::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
-        }
-        ::-webkit-scrollbar-track {
-            background: var(--bg-color);
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #443525; 
-            border-radius: 4px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: var(--accent-gold);
-        }
-
-        button, .btn, .check-item, input, .tab-btn, .sub-btn, .drawer-link {
-            touch-action: manipulation;
-        }
-
-        body {
-            font-family: 'Comfortaa', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-light);
-            margin: 0;
-            padding: 0;
-            padding-bottom: calc(var(--bar-height) + 50px);
-        }
-
-        h1, h2, h3, .drawer-title, .coming-soon-title, .archive-title {
-            font-family: 'Comfortaa', cursive, sans-serif;
-            font-weight: 700;
-            letter-spacing: 0.5px;
-        }
-
-        .nav-header {
-            position: sticky;
-            top: 0;
-            z-index: 100;
-            background-color: rgba(24, 18, 11, 0.95);
-            backdrop-filter: blur(8px);
-            border-bottom: 2px solid var(--accent-gold);
-            display: flex;
-            align-items: center;
-            padding: 10px 12px;
-            gap: 12px;
-            width: 100%;
-        }
-
-        .menu-btn {
-            background: none;
-            border: none;
-            color: var(--accent-gold);
-            font-size: 1.5rem;
-            cursor: pointer;
-            padding: 0 4px;
-            flex-shrink: 0;
-        }
-
-        .home-btn {
-            background-color: var(--accent-gold);
-            color: #18120B;
-            border: none;
-            padding: 6px 12px;
-            border-radius: 20px;
-            font-weight: bold;
-            font-size: 0.8rem;
-            cursor: pointer;
-            display: none;
-            white-space: nowrap;
-            flex-shrink: 0;
-        }
-
-        .tab-btn-container {
-            display: flex;
-            gap: 8px;
-            flex-grow: 1;
-            overflow-x: auto;
-            scrollbar-width: none;
-            -ms-overflow-style: none;
-            align-items: center;
-        }
-        
-        .tab-btn-container::-webkit-scrollbar {
-            display: none;
-        }
-
-        .tab-btn {
-            background-color: var(--card-bg);
-            color: var(--text-light);
-            border: 1px solid var(--accent-gold);
-            padding: 8px 14px;
-            border-radius: 20px;
-            font-weight: 700;
-            font-size: 0.85rem;
-            cursor: pointer;
-            white-space: nowrap;
-            transition: all 0.2s ease;
-            font-family: 'Comfortaa', sans-serif;
-        }
-
-        .tab-btn.active {
-            background-color: var(--accent-gold);
-            color: #18120B;
-        }
-
-        .tab-content {
-            display: none;
-            max-width: 900px;
-            margin: 0 auto;
-            padding: 16px;
-        }
-
-        .tab-content.active {
-            display: block;
-        }
-
-        .hero-banner-container {
-            position: relative;
-            width: 100%;
-            min-height: 180px;
-            height: auto;
-            overflow: hidden;
-            display: block;
-        }
-
-        .hero-img {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            object-position: center;
-            z-index: 1;
-        }
-
-        .hero-fade-overlay {
-            position: absolute;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            top: 0;
-            background: linear-gradient(to bottom, rgba(24, 18, 11, 0.2) 0%, rgba(24, 18, 11, 0.95) 100%);
-            z-index: 2;
-        }
-
-        .hero-content-wrapper {
-            position: relative;
-            z-index: 3;
-            padding: 16px 16px 12px;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            width: 100%;
-        }
-        
-        .hero-header-row {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            width: 100%;
-            max-width: 860px;
-            margin-bottom: 8px;
-        }
-
-        .event-timer-badge {
-            position: relative;
-            z-index: 10;
-            background: rgba(24, 18, 11, 0.85);
-            backdrop-filter: blur(6px);
-            -webkit-backdrop-filter: blur(6px);
-            border: 1px solid var(--accent-green);
-            color: var(--accent-gold);
-            font-size: 0.8rem;
-            font-weight: 700;
-            padding: 6px 16px;
-            border-radius: 20px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
-            white-space: nowrap;
-            text-align: center;
-        }
-
-        .summary-progress-card {
-            width: calc(100% - 32px);
-            max-width: 860px;
-            margin: 4px auto 0;
-            background: rgba(24, 18, 11, 0.82);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid var(--accent-gold);
-            border-radius: var(--border-radius);
-            padding: 14px;
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
-            text-align: center;
-            transition: all 0.5s ease;
-        }
-
-        .progress-card-title {
-            font-size: 0.85rem;
-            font-weight: bold;
-            color: var(--accent-gold);
-            text-transform: uppercase;
-            margin-bottom: 8px;
-            display: flex;
-            justify-content: space-between;
-        }
-
-        .progress-bar-bg {
-            position: relative;
-            width: 100%;
-            height: 10px;
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: 5px;
-            overflow: hidden;
-            margin-bottom: 4px;
-        }
-
-        .progress-bar-fill {
-            height: 100%;
-            background: var(--accent-gold);
-            transition: width 0.4s ease;
-        }
-
-        .summary-progress-card.goal-completed {
-            border-color: #FFF;
-            box-shadow: 0 0 20px rgba(243, 192, 68, 0.8), inset 0 0 15px rgba(243, 192, 68, 0.3);
-            animation: cardGlowPulse 2s infinite alternate;
-        }
-
-        .summary-progress-card.goal-completed .progress-bar-fill {
-            background: linear-gradient(90deg, #F3C044, #FFF, #F3C044);
-            background-size: 200% 100%;
-            animation: shimmerSweep 1.5s infinite linear;
-        }
-
-        .summary-progress-card.goal-completed .trophy-icon {
-            display: inline-block;
-            animation: trophyBounce 0.8s infinite ease-in-out alternate;
-        }
-
-        @keyframes cardGlowPulse {
-            0% { box-shadow: 0 0 12px rgba(243, 192, 68, 0.6); }
-            100% { box-shadow: 0 0 25px rgba(243, 192, 68, 1), 0 0 10px rgba(255, 255, 255, 0.8); }
-        }
-
-        @keyframes shimmerSweep {
-            0% { background-position: 200% 0; }
-            100% { background-position: -200% 0; }
-        }
-
-        @keyframes trophyBounce {
-            0% { transform: translateY(0) scale(1); }
-            100% { transform: translateY(-4px) scale(1.2); }
-        }
-
-        .stats-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-            gap: 16px;
-            margin-top: 16px;
-        }
-
-        .stats-card {
-            background: var(--card-bg);
-            border: 1px solid var(--accent-green);
-            border-radius: var(--border-radius);
-            padding: 16px;
-        }
-
-        .stats-card-title {
-            font-family: 'Comfortaa', cursive, sans-serif;
-            color: var(--accent-gold);
-            font-size: 1rem;
-            border-bottom: 1px solid rgba(243, 192, 68, 0.3);
-            padding-bottom: 8px;
-            margin-bottom: 12px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .stat-row {
-            display: flex;
-            justify-content: space-between;
-            font-size: 0.85rem;
-            padding: 6px 0;
-            border-bottom: 1px dashed rgba(255, 255, 255, 0.05);
-        }
-
-        .stat-row:last-child {
-            border-bottom: none;
-        }
-
-        .stat-label {
-            color: #A0A0A0;
-        }
-
-        .stat-val {
-            font-weight: bold;
-            color: var(--text-light);
-        }
-
-        .drawer-overlay {
-            position: fixed;
-            top: 0;
-            left: 0;
-            right: 0;
-            bottom: 0;
-            background: rgba(0,0,0,0.5);
-            backdrop-filter: blur(4px);
-            -webkit-backdrop-filter: blur(4px);
-            z-index: 200;
-            display: none;
-        }
-
-        .drawer-overlay.open {
-            display: block;
-        }
-
-        .drawer {
-            position: fixed;
-            top: 0;
-            left: 0;
-            bottom: 0;
-            width: 280px;
-            max-height: 100vh;
-            background: var(--card-bg);
-            border-right: 2px solid var(--accent-gold);
-            z-index: 201;
-            transform: translateX(-100%);
-            transition: transform 0.3s ease;
-            padding: 20px 16px 40px;
-            display: flex;
-            flex-direction: column;
-            overflow-y: auto;
-            -webkit-overflow-scrolling: touch;
-        }
-
-        .drawer.open {
-            transform: translateX(0);
-        }
-
-        .drawer-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            border-bottom: 1px solid var(--accent-gold);
-            padding-bottom: 12px;
-            margin-bottom: 16px;
-        }
-
-        .drawer-title {
-            font-weight: bold;
-            color: var(--accent-gold);
-            font-size: 1.1rem;
-        }
-
-        .close-btn {
-            background: none;
-            border: none;
-            color: var(--text-light);
-            font-size: 1.2rem;
-            cursor: pointer;
-        }
-
-        .drawer-section-title {
-            font-size: 0.75rem;
-            color: var(--accent-blue);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-            margin: 16px 0 8px;
-            font-weight: bold;
-        }
-
-        .drawer-link {
-            padding: 10px 12px;
-            border-radius: 8px;
-            color: var(--text-light);
-            cursor: pointer;
-            font-size: 0.9rem;
-            margin-bottom: 4px;
-            transition: background 0.2s;
-            text-decoration: none;
-            display: block;
-        }
-
-        .drawer-link:hover {
-            background: rgba(243, 192, 68, 0.15);
-            color: var(--accent-gold);
-        }
-
-        .sub-nav { display: flex; justify-content: center; gap: 12px; margin-bottom: 20px; }
-        .sub-btn { background-color: var(--bg-color); color: #A0988E; border: 2px solid var(--accent-green); padding: 6px 16px; border-radius: 8px; font-weight: bold; font-size: 0.9rem; cursor: pointer; transition: all 0.2s ease; font-family: 'Comfortaa', sans-serif; }
-        .sub-btn.active-furniture { background-color: rgba(92, 184, 92, 0.25); color: var(--accent-gold); border-color: var(--accent-green); }
-        .sub-btn.active-pets { background-color: rgba(226, 169, 112, 0.2); color: var(--accent-pet); border-color: var(--accent-pet); }
-
-        /* Tactile Card Hover States */
-        .furniture-grid, .index-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
-        .item-card, .glossary-card { background-color: var(--card-bg); border-radius: var(--border-radius); padding: 14px; border: 1px solid #443525; transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
-        .item-card { display: flex; flex-direction: column; justify-content: space-between; }
-        .item-card.pet-card { border: 1px solid rgba(226, 169, 112, 0.5); }
-        .item-card.crop-card { border: 1px solid rgba(230, 81, 0, 0.7); }
-
-        @media (hover: hover) {
-            .item-card:hover, .glossary-card:hover {
-                transform: translateY(-3px);
-                box-shadow: 0 6px 16px rgba(0, 0, 0, 0.6);
-            }
-            .mat-tile:hover {
-                transform: translateY(-2px);
-                box-shadow: 0 4px 12px rgba(0,0,0,0.4);
-            }
-        }
-
-        .card-img-container { text-align: center; margin-bottom: 12px; background: rgba(0, 0, 0, 0.4); border-radius: 8px; padding: 8px; }
-        .item-preview-img { max-width: 100%; height: 100px; object-fit: contain; }
-        .index-preview-img { max-width: 100%; height: 140px; object-fit: contain; }
-
-        .item-name, .glossary-title { font-weight: bold; font-size: 0.95rem; color: #ffffff; margin-bottom: 4px; }
-        .glossary-title { color: var(--accent-gold); font-size: 1rem; }
-        .pet-card .item-name { color: var(--accent-pet); }
-        .crop-card .item-name { color: var(--accent-crop); }
-        .item-time, .glossary-sub { font-size: 0.8rem; color: var(--accent-blue); margin-bottom: 8px; }
-        
-        .item-mats, .glossary-source { font-size: 0.75rem; color: #d0c4b4; margin-bottom: 12px; line-height: 1.5; word-break: break-word; }
-        .glossary-source { background: rgba(243, 192, 68, 0.15); color: var(--text-light); padding: 4px 8px; border-radius: 4px; display: inline-block; }
-        .glossary-lore { font-size: 0.8rem; color: #CCCCCC; font-style: italic; margin-bottom: 10px; line-height: 1.35; }
-
-        /* Consolidated Quantity Pill Controls */
-        .controls { 
-            display: flex; 
-            align-items: center; 
-            justify-content: space-between; 
-            background: rgba(0, 0, 0, 0.3); 
-            border: 1px solid #443525;
-            border-radius: 8px; 
-            padding: 2px; 
-            overflow: hidden;
-        }
-        .btn { 
-            background: transparent; 
-            color: var(--accent-green); 
-            border: none; 
-            width: 36px; 
-            height: 32px; 
-            border-radius: 6px; 
-            font-weight: bold; 
-            cursor: pointer; 
-            font-size: 1.2rem; 
-            transition: background 0.2s;
-        }
-        .btn:active { background: rgba(92, 184, 92, 0.2); }
-        .qty-input { 
-            width: 40px; 
-            text-align: center; 
-            background: transparent; 
-            border: none; 
-            color: white; 
-            font-weight: bold; 
-            font-size: 1rem; 
-            font-family: 'Comfortaa', sans-serif; 
-        }
-        .qty-input:focus {
-            border-bottom: 2px solid var(--accent-gold);
-            outline: none;
-        }
-        
-        .qty-input::-webkit-outer-spin-button,
-        .qty-input::-webkit-inner-spin-button {
-            -webkit-appearance: none;
-            margin: 0;
-        }
-        .qty-input[type=number] {
-            -moz-appearance: textfield;
-            outline: none;
-        }
-
-        .reset-page-btn { display: block; width: 100%; padding: 12px; background: transparent; color: #d9534f; font-weight: bold; font-size: 0.85rem; text-align: center; border: 1px dashed rgba(217, 83, 79, 0.4); border-radius: var(--border-radius); cursor: pointer; margin-top: 24px; transition: all 0.2s ease; font-family: 'Comfortaa', sans-serif; }
-        .reset-page-btn:hover { background: rgba(217, 83, 79, 0.1); border-color: #d9534f; }
-
-        .checklist-section { margin-bottom: 24px; background: rgba(30, 22, 14, 0.5); padding: 12px; border-radius: var(--border-radius); border: 1px solid rgba(92, 184, 92, 0.4); }
-        .checklist-header { color: var(--accent-gold); padding-bottom: 8px; margin-bottom: 12px; font-size: 1rem; font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px; border-bottom: 2px solid var(--accent-gold); cursor: pointer; display: flex; justify-content: space-between; align-items: center; user-select: none; }
-        .checklist-header::after { content: "▼"; font-size: 0.8rem; color: var(--accent-gold); transition: transform 0.2s ease; }
-        .checklist-section.collapsed .checklist-header::after { transform: rotate(-90deg); }
-        .checklist-section.collapsed .check-item, 
-        .checklist-section.collapsed .checklist-queue-grid { display: none; }
-
-        .checklist-queue-grid {
-            display: grid;
-            grid-template-columns: 1fr;
-            gap: 8px;
-        }
-
-        @media (min-width: 650px) {
-            .checklist-queue-grid { grid-template-columns: repeat(2, 1fr); }
-        }
-        @media (min-width: 900px) {
-            .checklist-queue-grid { grid-template-columns: repeat(3, 1fr); }
-        }
-
-        /* Animated Strikethrough Checklist Items */
-        .check-item { 
-            display: flex; 
-            align-items: center; 
-            background: var(--card-bg); 
-            padding: 10px 14px; 
-            margin-bottom: 0; 
-            border-radius: 8px; 
-            border: 1px solid #443525; 
-            cursor: pointer; 
-            transition: all 0.2s ease; 
-            user-select: none; 
-        }
-        .check-item:hover { background: #35291C; }
-        .check-item.completed { background: rgba(30, 22, 14, 0.7); border-color: rgba(243, 192, 68, 0.2); }
-        .check-item.completed .check-text { color: #8A7E72; }
-
-        .checkbox { width: 24px; height: 24px; min-width: 24px; border: 2px solid var(--accent-green); border-radius: 6px; margin-right: 12px; display: flex; align-items: center; justify-content: center; background: var(--bg-color); transition: all 0.2s ease; }
-        .check-item.completed .checkbox { background: var(--accent-green); border-color: var(--accent-green); }
-        .check-item.completed .checkbox::after { content: "✓"; color: #FFFFFF; font-weight: bold; font-size: 1rem; }
-        
-        .check-text { position: relative; font-size: 0.9rem; flex-grow: 1; font-weight: 500; color: var(--text-light); transition: color 0.2s ease; line-height: 1.2; display: inline-block; }
-        .check-text::after {
-            content: '';
-            position: absolute;
-            left: 0;
-            top: 50%;
-            height: 2px;
-            width: 0;
-            background: currentColor;
-            transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        }
-        .check-item.completed .check-text::after {
-            width: 100%;
-        }
-
-        .check-item-thumb {
-            width: 32px;
-            height: 32px;
-            border-radius: 50%;
-            object-fit: cover;
-            border: 1.5px solid var(--accent-green);
-            background-color: #ffffff;
-            margin-left: 10px;
-            flex-shrink: 0;
-            box-shadow: 0 2px 6px rgba(0,0,0,0.4);
-        }
-
-        .pet-card-thumb { border-color: var(--accent-pet); }
-        .empty-state { text-align: center; color: #A0988E; padding: 40px 20px; font-style: italic; background: var(--card-bg); border-radius: var(--border-radius); border: 1px dashed var(--accent-green); }
-
-        .bottom-sheet { 
-            position: fixed; 
-            bottom: 0; 
-            left: 0; 
-            right: 0; 
-            background-color: #120D08; 
-            border-top: 2px solid var(--accent-green); 
-            border-top-left-radius: 16px; 
-            border-top-right-radius: 16px; 
-            box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.8); 
-            z-index: 1000; 
-            transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1); 
-            transform: translateY(calc(100% - var(--bar-height) - 12px));
-            padding-bottom: env(safe-area-inset-bottom, 12px);
-        }
-        .bottom-sheet.open { transform: translateY(0); }
-        .sheet-header { height: var(--bar-height); padding: 8px 16px; display: flex; flex-direction: column; justify-content: center; cursor: pointer; user-select: none; }
-        .drag-handle { width: 36px; height: 4px; background-color: #443525; border-radius: 2px; margin: 0 auto 6px; }
-        .summary-bar-content { display: flex; justify-content: space-between; align-items: center; }
-        .time-badge { font-size: 0.85rem; color: var(--accent-blue); font-weight: bold; }
-        .toggle-btn { font-size: 0.8rem; color: var(--accent-gold); font-weight: bold; }
-        .sheet-body { padding: 0 16px 20px; max-height: 50vh; overflow-y: auto; }
-        .sheet-action-row { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #33271B; padding-bottom: 8px; margin-bottom: 12px; }
-        .sheet-title { font-size: 0.85rem; font-weight: bold; color: var(--text-light); }
-        .materials-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-        .mat-tile { background-color: var(--card-bg); border: 1px solid #443525; border-radius: 8px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
-        .tile-title { font-size: 0.75rem; color: #d0c4b4; }
-        .tile-count { font-size: 0.9rem; font-weight: bold; color: var(--accent-gold); }
-
-        .index-preview-img, .item-preview-img { border-radius: 10px; background-color: #ffffff; box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5); box-sizing: border-box; display: block; margin: 0 auto; }
-        .item-preview-img { width: 100%; max-width: 160px; height: auto; aspect-ratio: 1 / 1; object-fit: contain; }
-        .index-preview-img { width: 100%; max-width: 220px; height: auto; aspect-ratio: 1 / 1; object-fit: contain; }
-
-        @media (max-width: 600px) {
-            .tab-content { padding: 10px 8px; }
-            .furniture-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
-            .index-grid { grid-template-columns: 1fr; gap: 16px; }
-            .glossary-card { padding: 14px; }
-            .index-preview-img { max-width: 100%; height: 200px; object-fit: contain; }
-            .item-preview-img { max-width: 100%; height: 110px; object-fit: contain; }
-            .furniture-grid .item-name { font-size: 0.85rem; }
-            .furniture-grid .item-time { font-size: 0.75rem; }
-            .furniture-grid .item-mats { font-size: 0.7rem; }
-            
-            .btn { width: 28px; height: 28px; font-size: 1rem; }
-            .qty-input { width: 28px; font-size: 0.9rem; }
-            .event-timer-badge { font-size: 0.75rem; padding: 5px 12px; }
-            .summary-progress-card { margin: 8px auto 0; width: calc(100% - 20px); padding: 10px; }
-            
-            /* Specific resets for mobile gallery */
-            .card-img-container { padding: 0; margin-bottom: 8px; background: transparent; }
-            .item-card .item-preview-img, .glossary-card .index-preview-img { border: 2px solid rgba(92, 184, 92, 0.8); }
-            .pet-card .item-preview-img, .glossary-card[style*="226, 169, 112"] .index-preview-img { border: 2px solid rgba(226, 169, 112, 0.8); }
-            .crop-card .item-preview-img { border: 2px solid rgba(230, 81, 0, 0.9); }
-        }
-    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
+    <div class="ambient-backdrop" aria-hidden="true"></div>
+    <canvas id="confettiCanvas" style="position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 9999;"></canvas>
 
-    <canvas id="confettiCanvas" style="position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 9999;"></canvas>
+    <div class="app-shell">
+        <!-- Sticky Top Navigation -->
+        <header class="top-nav">
+            <button type="button" class="icon-btn" aria-label="Open menu" onclick="toggleDrawer()">☰</button>
 
-    <div class="nav-header">
-        <button class="menu-btn" onclick="toggleDrawer()">≡</button>
-        <button class="home-btn" id="homeBtn" onclick="loadActiveEventView()">🏠 Back to Current Event</button>
-        <div class="tab-btn-container" id="tabBtnContainer">
-            <button class="tab-btn" id="navCalc" onclick="switchTab('calculatorTab', this)">Calculator</button>
-            <button class="tab-btn" id="navChecklist" onclick="switchTab('checklistTab', this)">Active Checklist</button>
-            <button class="tab-btn" id="navStats" onclick="switchTab('statsTab', this)">Lifetime Stats</button>
-            <button class="tab-btn" onclick="loadActiveEventIndex()">Giant Veggie Catalog</button>
+            <div class="brand-pill">
+                <span>PT Companion</span>
+                <span class="brand-version">2.0</span>
+            </div>
+
+            <nav class="nav-tabs" id="navTabs" aria-label="Primary tabs">
+                <button type="button" class="tab-btn active" data-tab="calculatorTab" onclick="switchTab('calculatorTab')">Calculator</button>
+                <button type="button" class="tab-btn" data-tab="checklistTab" onclick="switchTab('checklistTab')">
+                    Checklist <span class="tab-count-badge" id="checklistNavBadge" style="display:none;">0</span>
+                </button>
+                <button type="button" class="tab-btn" data-tab="statsTab" onclick="switchTab('statsTab')">Stats</button>
+                <button type="button" class="tab-btn" data-tab="materialsLoreTab" onclick="switchTab('materialsLoreTab')">Materials &amp; Lore</button>
+            </nav>
+        </header>
+
+        <!-- Dynamic Event Hero -->
+        <section class="hero-wrapper">
+            <div class="hero-card">
+                <img id="heroBgImg" class="hero-bg-img" src="Images/MusicBoxVillage/MusicBoxVillage.png" alt="Music Box Village Key Art">
+                <div class="hero-scrim"></div>
+                <div class="hero-inner">
+                    <div class="hero-top-row">
+                        <span class="hero-badge" id="heroBadge">
+                            <span class="hero-badge-dot"></span>
+                            <span id="heroBadgeText">Loading timer...</span>
+                        </span>
+                        <a
+                            id="heroPatchLink"
+                            class="hero-patch-link"
+                            href="https://notice.haegin.kr/article/8586/English"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                        >📢 Patch Notes ↗</a>
+                    </div>
+                    <div>
+                        <h1 class="hero-title" id="heroTitle">Music Box Village</h1>
+                        <p class="hero-subtitle" id="heroSubtitle"></p>
+                    </div>
+                    <div id="heroProgressSlot"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Active Event Workspace -->
+        <main class="main-container" id="activeWorkspace">
+            <!-- Calculator Tab -->
+            <section id="calculatorTab" class="tab-panel active">
+                <div class="toolbar-stack">
+                    <div class="toolbar-row">
+                        <div class="segmented-control" role="tablist" aria-label="Workshop category">
+                            <button type="button" role="tab" aria-selected="true" class="seg-btn active-furniture" id="subTabFurniture" onclick="switchCategory('furniture')">🔨 Music Box Workshop</button>
+                            <button type="button" role="tab" aria-selected="false" class="seg-btn" id="subTabPets" onclick="switchCategory('pets')">🐾 Mouse Workshop</button>
+                        </div>
+
+                        <div class="slot-control" role="group" aria-label="Unlocked workshop slots">
+                            <span class="slot-label">Slots</span>
+                            <div class="slot-pills">
+                                <button type="button" class="slot-pill" data-slots="1" aria-pressed="false" onclick="setWorkshopSlots(1)">1</button>
+                                <button type="button" class="slot-pill" data-slots="2" aria-pressed="false" onclick="setWorkshopSlots(2)">2</button>
+                                <button type="button" class="slot-pill" data-slots="3" aria-pressed="false" onclick="setWorkshopSlots(3)">3</button>
+                                <button type="button" class="slot-pill active" data-slots="4" aria-pressed="true" onclick="setWorkshopSlots(4)">4</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="quick-actions-row">
+                        <div class="quick-pills-group">
+                            <button type="button" class="action-pill primary" onclick="addOneOfEach()">+1 All</button>
+                            <button type="button" class="action-pill" id="filterSelectedBtn" aria-pressed="false" onclick="toggleSelectedFilter()">Selected Only</button>
+                        </div>
+                        <select class="sort-select" aria-label="Sort items" onchange="setSortOrder(this.value)">
+                            <option value="default">Sort: Default</option>
+                            <option value="shortest">Sort: Shortest Time</option>
+                            <option value="longest">Sort: Longest Time</option>
+                            <option value="currency">Sort: Most Keys</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="items-grid" id="calculatorGrid"></div>
+
+                <button type="button" class="reset-btn" onclick="resetEventProgress()">⚠️ Reset Event Quantities &amp; Progress</button>
+            </section>
+
+            <!-- Grouped Checklist Tab -->
+            <section id="checklistTab" class="tab-panel">
+                <div id="checklistContainer"></div>
+            </section>
+
+            <!-- Lifetime Stats Tab -->
+            <section id="statsTab" class="tab-panel">
+                <div class="stats-kpi-strip" id="statsKpiStrip"></div>
+                <div class="stats-grid" id="statsGrid"></div>
+            </section>
+
+            <!-- Materials & Lore Tab -->
+            <section id="materialsLoreTab" class="tab-panel">
+                <div class="catalog-grid" id="materialsLoreGrid"></div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Floating Glass Bottom Sheet (Materials Dock) -->
+    <aside class="bottom-sheet" id="bottomSheet" aria-label="Required materials summary">
+        <div
+            class="sheet-header"
+            role="button"
+            tabindex="0"
+            aria-label="Toggle materials sheet"
+            onclick="toggleSheet()"
+            onkeydown="handleCardKey(event, toggleSheet)"
+        >
+            <div class="drag-handle"></div>
+            <div class="sheet-summary-row">
+                <div class="sheet-metrics">
+                    <span class="metric-time" id="dockTime">⏱ 0m</span>
+                    <span class="metric-divider">·</span>
+                    <span class="metric-items" id="dockItems">0 Items</span>
+                    <span class="metric-currency-pill" id="dockCurrencyPill" style="display:none;"></span>
+                    <span class="metric-slot-tag" id="dockSlotTag">4 Slots</span>
+                </div>
+                <span class="sheet-toggle-pill" id="sheetToggleLabel">Materials ▴</span>
+            </div>
+        </div>
+        <div class="sheet-body" id="sheetMaterialsContainer"></div>
+    </aside>
+
+    <!-- Non-blocking Undo Toast -->
+    <div class="toast-container" id="toastContainer" role="status" aria-live="polite">
+        <div class="toast-pill">
+            <span id="toastMessage"></span>
+            <button type="button" class="toast-undo-btn" id="toastUndoBtn" onclick="triggerToastUndo()">Undo</button>
         </div>
     </div>
 
-    <!-- Slide-Out Drawer -->
+    <!-- Clean Slide-Out Navigation Drawer -->
     <div class="drawer-overlay" id="drawerOverlay" onclick="toggleDrawer()"></div>
-    <div class="drawer" id="drawer">
+    <aside class="drawer" id="drawer" aria-label="Navigation hub">
         <div class="drawer-header">
             <span class="drawer-title">Navigation Hub</span>
-            <button class="close-btn" onclick="toggleDrawer()">✕</button>
+            <button type="button" class="icon-btn" aria-label="Close menu" onclick="toggleDrawer()">✕</button>
         </div>
 
-        <div class="drawer-section-title">🧮 Mini-Tools</div>
-        <a href="ginseng.html" class="drawer-link" style="color: var(--accent-gold); font-weight: bold;">🌱 Ginseng Pull Odds</a>
+        <div class="drawer-section-label">Mini-Tools</div>
+        <a href="ginseng.html" class="drawer-link">
+            <span>🌱 Ginseng Pull Odds</span>
+            <span style="color: var(--text-muted);">↗</span>
+        </a>
 
-        <div class="drawer-section-title">📚 Material & Item Index</div>
-        <div class="drawer-link" onclick="loadCoreIndex()" style="font-weight: bold; color: var(--accent-gold);">⭐ PlayTogether Core Index</div>
-        <div class="drawer-link" onclick="loadActiveEventIndex()">🥕 Giant Veggie Index</div>
-        <div class="drawer-link" onclick="loadGenericArchive('Moon Kingdom Catalog & Lore', 'moonKingdomItems')">🐰 Moon Kingdom Index</div>
-        <div class="drawer-link" onclick="loadGenericArchive('Magic Academy Catalog & Lore', 'magicAcademyItems')">🪄 Magic Academy Index</div>
-        <div class="drawer-link" onclick="loadGenericArchive('Desert Oasis Archive Catalog', 'desertOasisItems')">🏺 Desert Oasis Index</div>
-        <div class="drawer-link" onclick="loadGenericArchive('Gwidam Village Catalog & Lore', 'gwidamItems')">🕯️ Gwidam Village Index</div>
+        <div class="drawer-section-label">Helpful Play Together Links</div>
+        <a href="https://notice.haegin.kr/article/8586/English" target="_blank" rel="noopener noreferrer" class="drawer-link">
+            <span>🎄 Music Box Patch Notes</span><span style="color: var(--text-muted);">↗</span>
+        </a>
+        <a href="https://haegin.kr/playtogether/coupon/english.html" target="_blank" rel="noopener noreferrer" class="drawer-link">
+            <span>🎁 Coupon Redemption</span><span style="color: var(--text-muted);">↗</span>
+        </a>
+        <a href="https://playtogether.fandom.com/wiki/Play_Together_Wiki" target="_blank" rel="noopener noreferrer" class="drawer-link">
+            <span>📖 PlayTogether Wiki</span><span style="color: var(--text-muted);">↗</span>
+        </a>
+        <a href="https://notice.haegin.kr/play/prod/lang/English" target="_blank" rel="noopener noreferrer" class="drawer-link">
+            <span>📢 All Official Patch Notes</span><span style="color: var(--text-muted);">↗</span>
+        </a>
 
-        <div class="drawer-section-title">🔗 Helpful PT Links</div>
-        <a href="https://haegin.kr/playtogether/coupon/english.html" target="_blank" rel="noopener noreferrer" class="drawer-link">🎁 Coupon Redemption ↗</a>
-        <a href="https://playtogether.fandom.com/wiki/Play_Together_Wiki" target="_blank" rel="noopener noreferrer" class="drawer-link">📖 PlayTogether Wiki ↗</a>
-        <a href="https://notice.haegin.kr/play/prod/lang/English" target="_blank" rel="noopener noreferrer" class="drawer-link">📢 Official Patch Notes ↗</a>
-
-        <div class="drawer-section-title">👤 My Stuff :D</div>
-        <a href="https://playtogether.id/benni" target="_blank" rel="noopener noreferrer" class="drawer-link">🏡 Visit My PT House ↗</a>
-        <a href="https://github.com/benni33pt" target="_blank" rel="noopener noreferrer" class="drawer-link">💻 GitHub Profile ↗</a>
-        <a href="https://www.instagram.com/benni33pt" target="_blank" rel="noopener noreferrer" class="drawer-link">📸 Instagram ↗</a>
-        <div class="drawer-link" onclick="copyDiscordHandle()" style="display: flex; justify-content: space-between; align-items: center;">
+        <div class="drawer-section-label">My Stuff</div>
+        <a href="https://playtogether.id/benni" target="_blank" rel="noopener noreferrer" class="drawer-link">
+            <span>🏡 Visit My PT House</span><span style="color: var(--text-muted);">↗</span>
+        </a>
+        <a href="https://github.com/benni33pt" target="_blank" rel="noopener noreferrer" class="drawer-link">
+            <span>💻 GitHub Profile</span><span style="color: var(--text-muted);">↗</span>
+        </a>
+        <a href="https://www.instagram.com/benni33pt" target="_blank" rel="noopener noreferrer" class="drawer-link">
+            <span>📸 Instagram</span><span style="color: var(--text-muted);">↗</span>
+        </a>
+        <button type="button" class="drawer-link" onclick="copyDiscordHandle()">
             <span>💬 Discord: Benni1433</span>
-            <span id="discordCopyBadge" style="font-size: 0.75rem; color: var(--accent-gold); font-weight: bold;">Copy</span>
+            <span id="discordCopyBadge" class="drawer-pill">Copy</span>
+        </button>
+    </aside>
+
+    <!-- Tap-to-Inspect Detail Modal (Items & Owned Material Tracker) -->
+    <div class="modal-overlay" id="itemModalOverlay" onclick="closeItemModal(event)" role="dialog" aria-modal="true">
+        <div class="modal-card">
+            <button type="button" class="icon-btn modal-close" aria-label="Close modal" onclick="closeItemModal()">✕</button>
+            <div id="itemModalContent"></div>
         </div>
     </div>
 
-    <div id="activeEventContainer">
-        <div class="hero-banner-container" id="heroBanner">
-            <img src="Images/GiantVeggie/GiantVeggie.png" alt="Giant Veggie Key Art" class="hero-img">
-            <div class="hero-fade-overlay"></div>
-    
-            <div class="hero-content-wrapper">
-                <div class="hero-header-row">
-                    <div class="event-timer-badge" id="eventTimerBadge">⏳ Calculating...</div>
-                </div>
-                <!-- Dynamic Progress Overlay -->
-                <div id="heroProgressOverlay" style="width: 100%;"></div>
-            </div>
-        </div>
-
-        <div id="calculatorTab" class="tab-content">
-            <div class="sub-nav" id="activeSubNav">
-                <button class="sub-btn active-furniture" id="subTabFurniture" onclick="switchCategory('furniture')">Furniture</button>
-                <button class="sub-btn" id="subTabPets" onclick="switchCategory('pets')">Pets</button>
-            </div>
-
-            <div class="furniture-grid" id="furnitureGrid"></div>
-            <button class="reset-page-btn" onclick="resetQuantities()">⚠️ Reset All Quantities</button>
-        </div>
-
-        <div id="checklistTab" class="tab-content">
-            <div id="checklistContainer"></div>
-        </div>
-
-        <div id="statsTab" class="tab-content">
-            <h2 style="text-align: center; color: var(--accent-gold); margin-top: 0;">📊 Lifetime Stats</h2>
-            <div class="stats-grid" id="statsGrid"></div>
-        </div>
-
-        <div class="bottom-sheet" id="bottomSheet">
-            <div class="sheet-header" onclick="toggleSheet()">
-                <div class="drag-handle"></div>
-                <div class="summary-bar-content">
-                    <span class="time-badge" id="totalTimeDisplay">⏱ 0m | 0 Items</span>
-                    <span class="toggle-btn" id="toggleLabel">Materials ▲</span>
-                </div>
-            </div>
-
-            <div class="sheet-body">
-                <div class="sheet-action-row">
-                    <span class="sheet-title">Required Materials</span>
-                </div>
-                <div class="materials-grid" id="materialsGrid">
-                    <div class="mat-tile">
-                        <span class="tile-title">Select Items</span>
-                        <span class="tile-count">0</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Dynamic Archive Container -->
-    <div id="archiveContainer" class="tab-content" style="padding-top: 24px;">
-        <h1 id="archiveTitle" class="archive-title" style="text-align: center; color: var(--accent-gold); margin-bottom: 20px; margin-top: 0;">Event Archive</h1>
-        <div class="index-grid" id="archiveGrid"></div>
-    </div>
-
-    <!-- Data Sources -->
+    <!-- Zero-dependency Global Data Scripts (file:// & GitHub Pages compatible) -->
     <script src="js/playtogether_core.js"></script>
-    <script src="js/gwidam_data.js"></script>
-    <script src="js/desert_oasis_data.js"></script>
-    <script src="js/magic_academy_data.js"></script>
-    <script src="js/moon_kingdom_data.js"></script>
-    <script src="js/giant_veggie_data.js"></script>
-
-<script>
-let items = typeof giantVeggieItems !== 'undefined' ? giantVeggieItems : [];
-let pets = typeof giantVeggiePets !== 'undefined' ? giantVeggiePets : [];
-let glossary = typeof giantVeggieGlossary !== 'undefined' ? giantVeggieGlossary : [];
-
-const NET_CAUGHT_CRITTERS = ["Straw Scarecrow", "Cursed Scarecrow", "Will-o'-the-Wisp", "Eoduksini"];
-let hasCelebratedCompletion = false;
-
-// Confetti Engine
-function launchConfetti() {
-    const canvas = document.getElementById('confettiCanvas');
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-
-    const pieces = [];
-    const colors = ['#F3C044', '#5CB85C', '#E65100', '#E2A970', '#FFFFFF', '#48C9B0'];
-
-    for (let i = 0; i < 120; i++) {
-        pieces.push({
-            x: Math.random() * canvas.width,
-            y: Math.random() * canvas.height - canvas.height,
-            size: Math.random() * 8 + 4,
-            color: colors[Math.floor(Math.random() * colors.length)],
-            speedY: Math.random() * 3 + 2,
-            speedX: Math.random() * 2 - 1,
-            rotation: Math.random() * 360,
-            rotSpeed: Math.random() * 10 - 5
-        });
-    }
-
-    let animationFrame;
-    const startTime = Date.now();
-
-    function update() {
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
-        pieces.forEach(p => {
-            p.y += p.speedY;
-            p.x += p.speedX;
-            p.rotation += p.rotSpeed;
-
-            ctx.save();
-            ctx.translate(p.x, p.y);
-            ctx.rotate((p.rotation * Math.PI) / 180);
-            ctx.fillStyle = p.color;
-            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
-            ctx.restore();
-        });
-
-        if (Date.now() - startTime < 3500) {
-            animationFrame = requestAnimationFrame(update);
-        } else {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            cancelAnimationFrame(animationFrame);
-        }
-    }
-    update();
-}
-
-// Countdown Timer
-const EVENT_END_UTC = new Date(Date.UTC(2026, 9, 14, 23, 59, 59)); 
-function updateEventCountdown() {
-    const now = new Date();
-    const timerElement = document.getElementById("eventTimerBadge");
-    if (!timerElement) return;
-
-    const diff = EVENT_END_UTC - now;
-    if (diff <= 0) {
-        timerElement.innerText = "⏳ Event Ended";
-        return;
-    }
-
-    const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-    const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-    const mins = Math.floor((diff / 1000 / 60) % 60);
-
-    timerElement.innerText = days > 0 ? `⏳ ${days}d ${hours}h ${mins}m left` : `⏳ ${hours}h${mins}m left`;
-}
-setInterval(updateEventCountdown, 60000);
-updateEventCountdown();
-
-// State Management
-let quantities = {};
-let completedCrafts = {};
-let currentCategory = 'furniture'; 
-
-function loadSavedData() {
-    try {
-        const savedQuantities = localStorage.getItem("giant_veggie_quantities");
-        if (savedQuantities) quantities = JSON.parse(savedQuantities);
-        
-        const savedCompleted = localStorage.getItem("giant_veggie_completed");
-        if (savedCompleted) completedCrafts = JSON.parse(savedCompleted);
-
-        renderChecklist();
-        const hasActiveOrCompleted = Object.values(quantities).some(q => q > 0) || Object.values(completedCrafts).some(q => q > 0);
-
-        if (hasActiveOrCompleted) {
-            switchTab('checklistTab');
-        } else {
-            switchTab('calculatorTab');
-        }
-    } catch (e) {
-        quantities = {};
-        completedCrafts = {};
-        switchTab('calculatorTab');
-    }
-}
-
-function saveQuantities() { try { localStorage.setItem("giant_veggie_quantities", JSON.stringify(quantities)); } catch (e) {} }
-function saveCompleted() { try { localStorage.setItem("giant_veggie_completed", JSON.stringify(completedCrafts)); } catch (e) {} }
-
-// Navigation & UI
-function toggleDrawer() {
-    document.getElementById('drawer').classList.toggle('open');
-    document.getElementById('drawerOverlay').classList.toggle('open');
-}
-
-function copyDiscordHandle() {
-    navigator.clipboard.writeText("Benni1433").then(() => {
-        const badge = document.getElementById("discordCopyBadge");
-        badge.innerText = "Copied!";
-        badge.style.color = "var(--accent-pet)";
-        setTimeout(() => {
-            badge.innerText = "Copy";
-            badge.style.color = "var(--accent-gold)";
-        }, 2000);
-    }).catch(() => alert("Discord Handle: Benni1433"));
-}
-
-function switchTab(tabId, btn) {
-    document.querySelectorAll('#activeEventContainer .tab-content').forEach(tc => tc.classList.remove('active'));
-    document.querySelectorAll('.tab-btn').forEach(tb => tb.classList.remove('active'));
-    document.getElementById(tabId).classList.add('active');
-    
-    if (btn) {
-        btn.classList.add('active');
-    } else {
-        if (tabId === 'statsTab') document.getElementById('navStats').classList.add('active');
-        if (tabId === 'checklistTab') document.getElementById('navChecklist').classList.add('active');
-        if (tabId === 'calculatorTab') document.getElementById('navCalc').classList.add('active');
-    }
-
-    // Explicitly toggle hero progress bar based on Checklist tab being active
-    const heroOverlay = document.getElementById("heroProgressOverlay");
-    if (tabId === 'checklistTab') {
-        renderChecklist();
-        renderHeroBannerOverlay(); 
-    } else if (heroOverlay) {
-        heroOverlay.innerHTML = '';
-    }
-
-    if (tabId === 'statsTab') renderLifetimeStats();
-
-    const sheet = document.getElementById('bottomSheet');
-    if (tabId === 'calculatorTab' || tabId === 'checklistTab') {
-        sheet.style.display = 'block';
-        document.body.style.paddingBottom = 'calc(var(--bar-height) + 50px)';
-    } else {
-        sheet.style.display = 'none';
-        document.body.style.paddingBottom = '40px';
-    }
-}
-
-function loadActiveEventView() {
-    document.getElementById('archiveContainer').style.display = 'none';
-    document.getElementById('activeEventContainer').style.display = 'block';
-    document.getElementById('homeBtn').style.display = 'none';
-    document.getElementById('tabBtnContainer').style.display = 'flex';
-    
-    const hasActiveOrCompleted = Object.values(quantities).some(q => q > 0) || Object.values(completedCrafts).some(q => q > 0);
-    switchTab(hasActiveOrCompleted ? 'checklistTab' : 'calculatorTab');
-    if (document.getElementById('drawer').classList.contains('open')) toggleDrawer();
-}
-
-function switchCategory(category) {
-    currentCategory = category;
-    const furnBtn = document.getElementById('subTabFurniture');
-    const petsBtn = document.getElementById('subTabPets');
-    
-    if (category === 'furniture') {
-        furnBtn.classList.add('active-furniture');
-        petsBtn.classList.remove('active-pets');
-    } else {
-        furnBtn.classList.remove('active-furniture');
-        petsBtn.classList.add('active-pets');
-    }
-    renderGrid();
-}
-
-function toggleSheet() {
-    const sheet = document.getElementById('bottomSheet');
-    sheet.classList.toggle('open');
-    document.getElementById('toggleLabel').innerText = sheet.classList.contains('open') ? 'Hide ▼' : 'Materials ▲';
-}
-
-function formatTime(minutes) {
-    const hrs = Math.floor(minutes / 60);
-    const mins = minutes % 60;
-    if (hrs === 0) return `${mins}m`;
-    if (mins === 0) return `${hrs}h`;
-    return `${hrs}h${mins}m`;
-}
-
-function getCategoryForMaterial(matName) {
-    const categories = {
-        "Mega Mart": ["Water", "Cheese", "Lettuce", "Onion", "Salt", "Turkey Meat"],
-        "Furniture Shop": ["Glass Greenhouse Cube", "Bright Grass Cube"],
-        "Mining": ["Iron Ore", "Silver Ore", "Gold Ore", "Copper Ore", "Stone"],
-        "Gathering & Spawns": ["Tree Branch", "Eurasian Tree Sparrow"],
-        "Pet Paradise": ["Normal Egg", "Premium Egg"],
-        "Cooking": ["Broccoli Soup", "Tomato Stew"],
-        "Farming": ["Saguaro Cactus"]
-    };
-
-    for (const [category, itemsList] of Object.entries(categories)) {
-        if (itemsList.includes(matName)) return category;
-    }
-    return "Event Materials";
-}
-
-// Logic Rendering
-function renderGrid() {
-    const grid = document.getElementById("furnitureGrid");
-    grid.innerHTML = "";
-    const activeItems = currentCategory === 'furniture' ? items : pets;
-
-    if (activeItems.length === 0) {
-        grid.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1;">⏳ Maintenance underway! Item details will be added as soon as the workshop opens.</div>`;
-        return;
-    }
-
-    activeItems.forEach(item => {
-        quantities[item.id] = quantities[item.id] || 0;
-        const matString = Object.entries(item.mats).map(([mat, count]) => `${count} ${mat}`).join(", ");
-        const imgHtml = item.image ? `<div class="card-img-container"><img src="${item.image}" alt="${item.name}" class="item-preview-img"></div>` : '';
-        
-        let cardClass = "item-card";
-        if (currentCategory === 'pets') cardClass = "item-card pet-card";
-        else if (item.type === 'crop') cardClass = "item-card crop-card";
-
-        const card = document.createElement("div");
-        card.className = cardClass;
-        card.innerHTML = `
-            <div>
-                ${imgHtml}
-                <div class="item-name">${item.name}</div>
-                <div class="item-time">⏱️ ${formatTime(item.timeMinutes)}</div>
-                <div class="item-mats">${matString}</div>
-            </div>
-            <div class="controls">
-                <button class="btn" onclick="updateQty('${item.id}', -1)">-</button>
-                <input type="number" class="qty-input" value="${quantities[item.id]}" onchange="handleManualInput('${item.id}', this.value)" onfocus="this.select()">
-                <button class="btn" onclick="updateQty('${item.id}', 1)">+</button>
-            </div>
-        `;
-        grid.appendChild(card);
-    });
-}
-
-function toggleChecklistSection(element) {
-    element.parentElement.classList.toggle('collapsed');
-}
-
-function completeCraft(itemId, element) {
-    if (quantities[itemId] > 0 && !element.classList.contains('processing')) {
-        element.classList.add('processing', 'completed'); 
-        setTimeout(() => {
-            quantities[itemId]--;
-            completedCrafts[itemId] = (completedCrafts[itemId] || 0) + 1;
-            saveQuantities();
-            saveCompleted();
-            renderGrid();
-            renderChecklist();
-            renderHeroBannerOverlay();
-            calculateTotals();
-        }, 500); 
-    }
-}
-
-function undoCraft(itemId) {
-    if (completedCrafts[itemId] > 0) {
-        completedCrafts[itemId]--;
-        quantities[itemId]++;
-        saveQuantities();
-        saveCompleted();
-        renderGrid();
-        renderChecklist();
-        renderHeroBannerOverlay();
-        calculateTotals();
-    }
-}
-
-function renderHeroBannerOverlay() {
-    const heroOverlay = document.getElementById("heroProgressOverlay");
-    if (!heroOverlay) return;
-
-    // Prevent re-rendering onto another tab if it's currently hidden
-    const checklistTab = document.getElementById('checklistTab');
-    if (!checklistTab || !checklistTab.classList.contains('active')) {
-        heroOverlay.innerHTML = '';
-        return;
-    }
-
-    let activeCount = 0;
-    let completedCount = 0;
-
-    const allCraftables = [...items, ...pets];
-    allCraftables.forEach(item => {
-        activeCount += (quantities[item.id] || 0);
-        completedCount += (completedCrafts[item.id] || 0);
-    });
-
-    const totalItems = activeCount + completedCount;
-    const progressPercent = totalItems > 0 ? Math.round((completedCount / totalItems) * 100) : 0;
-    const isGoalComplete = (progressPercent === 100 && totalItems > 0);
-
-    if (isGoalComplete && !hasCelebratedCompletion) {
-        hasCelebratedCompletion = true;
-        launchConfetti();
-    } else if (progressPercent < 100) {
-        hasCelebratedCompletion = false;
-    }
-
-    if (totalItems > 0) {
-        heroOverlay.innerHTML = `
-            <div class="summary-progress-card ${isGoalComplete ? 'goal-completed' : ''}">
-                <div class="progress-card-title">
-                    <span><span class="trophy-icon">🏆</span> Progress</span>
-                    <span>${isGoalComplete ? '🎉 100% COMPLETE!' : `${progressPercent}% (${completedCount}/${totalItems} Crafted)`}</span>
-                </div>
-                <div class="progress-bar-bg">
-                    <div class="progress-bar-fill" style="width: ${progressPercent}%;"></div>
-                </div>
-            </div>`;
-    } else {
-        heroOverlay.innerHTML = '';
-    }
-}
-
-function renderChecklist() {
-    const container = document.getElementById("checklistContainer");
-    const allCraftables = [...items, ...pets];
-    
-    const hasActiveOrCompletedItems = allCraftables.some(item => (quantities[item.id] || 0) > 0 || (completedCrafts[item.id] || 0) > 0);
-
-    if (!hasActiveOrCompletedItems) {
-        container.innerHTML = `<div class="empty-state">No active project. Adjust quantities on the Calculator tab to see your goals here.</div>`;
-        return;
-    }
-
-    let html = '';
-
-    // Section Logic Helper
-    const generateSection = (itemList, titleColor, titleText, isPetClass = false) => {
-        let sectionHtml = '';
-        let count = 0;
-        
-        itemList.forEach(item => {
-            const qty = quantities[item.id] || 0;
-            const thumbClass = isPetClass ? "check-item-thumb pet-card-thumb" : "check-item-thumb";
-            const imgHtml = item.image ? `<img src="${item.image}" alt="${item.name}" class="${thumbClass}">` : '';
-            
-            for (let i = 0; i < qty; i++) {
-                count++;
-                sectionHtml += `
-                    <div class="check-item" onclick="completeCraft('${item.id}', this)">
-                        <div class="checkbox"></div>
-                        <div class="check-text">${item.name}</div>${imgHtml}
-                    </div>`;
-            }
-        });
-        
-        if (count > 0) {
-            html += `<div class="checklist-section">
-                        <div class="checklist-header" onclick="toggleChecklistSection(this)">
-                            <span style="color: ${titleColor};">${titleText}</span>
-                        </div>
-                        <div class="checklist-queue-grid">${sectionHtml}</div>
-                    </div>`;
-        }
-    };
-
-    generateSection(items, "var(--accent-gold)", "🔨 Giant Veggie Workshop");
-    generateSection(pets, "var(--accent-pet)", "🐾 Pet Incubator", true);
-
-    // Completed Items History Section
-    let completedHistoryHtml = '';
-    let totalCompletedCount = 0;
-
-    allCraftables.forEach(item => {
-        const compQty = completedCrafts[item.id] || 0;
-        if (compQty > 0) {
-            totalCompletedCount += compQty;
-            const isPet = pets.some(p => p.id === item.id);
-            const thumbClass = isPet ? "check-item-thumb pet-card-thumb" : "check-item-thumb";
-            const imgHtml = item.image ? `<img src="${item.image}" alt="${item.name}" class="${thumbClass}">` : '';
-            for (let i = 0; i < compQty; i++) {
-                completedHistoryHtml += `
-                    <div class="check-item completed" onclick="undoCraft('${item.id}')">
-                        <div class="checkbox"></div>
-                        <div class="check-text">${item.name} (Tap to Undo)</div>
-                        ${imgHtml}
-                    </div>`;
-            }
-        }
-    });
-
-    if (totalCompletedCount > 0) {
-        html += `<div class="checklist-section" style="border-color: rgba(243, 192, 68, 0.3);">
-                    <div class="checklist-header" onclick="toggleChecklistSection(this)">
-                        <span>🎉 Completed Crafts (${totalCompletedCount})</span>
-                    </div>
-                    <div class="checklist-queue-grid">${completedHistoryHtml}</div>
-                </div>`;
-    }
-
-    container.innerHTML = html;
-}
-
-// Stats and Calculations
-function renderLifetimeStats() {
-    const grid = document.getElementById("statsGrid");
-    const allCraftables = [...items, ...pets];
-    
-    let totalItems = 0, totalFurniture = 0, totalPets = 0, totalTime = 0;
-    const itemCounts = [], matsConsumed = {}, critters = {};
-
-    allCraftables.forEach(item => {
-        const count = completedCrafts[item.id] || 0;
-        if (count > 0) {
-            totalItems += count;
-            totalTime += (item.timeMinutes || 0) * count;
-
-            if (pets.some(p => p.id === item.id)) totalPets += count;
-            else totalFurniture += count;
-
-            itemCounts.push({ name: item.name, count });
-
-            if (item.mats) {
-                Object.entries(item.mats).forEach(([mat, qty]) => {
-                    const totalMatQty = qty * count;
-                    if (NET_CAUGHT_CRITTERS.includes(mat)) critters[mat] = (critters[mat] || 0) + totalMatQty;
-                    else matsConsumed[mat] = (matsConsumed[mat] || 0) + totalMatQty;
-                });
-            }
-        }
-    });
-
-    const totalCrittersCount = Object.values(critters).reduce((a, b) => a + b, 0);
-    const totalResourcesCount = Object.values(matsConsumed).reduce((a, b) => a + b, 0);
-
-    itemCounts.sort((a, b) => b.count - a.count);
-    const sortedCritters = Object.entries(critters).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
-    const sortedMats = Object.entries(matsConsumed).map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count);
-
-    let craftingHtml = `
-        <div class="stats-card">
-            <div class="stats-card-title">🔨 Crafting Overview</div>
-            <div class="stat-row"><span class="stat-label">Total Items Crafted</span><span class="stat-val">${totalItems}</span></div>
-            <div class="stat-row"><span class="stat-label">Furniture & Crops</span><span class="stat-val">${totalFurniture}</span></div>
-            <div class="stat-row"><span class="stat-label">Pets Hatched</span><span class="stat-val">${totalPets}</span></div>
-            <div class="stat-row"><span class="stat-label">Total Crafting Time</span><span class="stat-val">${formatTime(totalTime)}</span></div>
-            <div class="stat-row"><span class="stat-label">Critters Caught</span><span class="stat-val">${totalCrittersCount.toLocaleString()}</span></div>
-            <div class="stat-row"><span class="stat-label">Resources Consumed</span><span class="stat-val">${totalResourcesCount.toLocaleString()}</span></div>
-        </div>`;
-
-    const generateStatList = (title, icon, arr, emptyMsg) => {
-        let html = `<div class="stats-card"><div class="stats-card-title">${icon} ${title}</div>`;
-        if (arr.length === 0) {
-            html += `<div class="stat-row"><span class="stat-label">${emptyMsg}</span></div>`;
-        } else {
-            arr.forEach(item => {
-                if (item.count > 0) html += `<div class="stat-row"><span class="stat-label">${item.name}</span><span class="stat-val">${item.count.toLocaleString()}</span></div>`;
-            });
-        }
-        return html + `</div>`;
-    };
-
-    grid.innerHTML = craftingHtml 
-        + generateStatList("Crafts Breakdown", "🎨", itemCounts, "No items crafted yet.")
-        + generateStatList("Critters Caught", "🦋", sortedCritters, "No critters caught yet.")
-        + generateStatList("Resources Consumed", "📦", sortedMats, "No materials consumed yet.");
-}
-
-function updateQty(id, change) {
-    quantities[id] = Math.max(0, (quantities[id] || 0) + change);
-    triggerUpdates();
-}
-
-function handleManualInput(id, value) {
-    quantities[id] = Math.max(0, parseInt(value) || 0);
-    triggerUpdates();
-}
-
-function resetQuantities() {
-    if (!confirm("Are you sure you want to reset all item quantities and completed progress?")) return;
-    Object.keys(quantities).forEach(id => quantities[id] = 0);
-    Object.keys(completedCrafts).forEach(id => completedCrafts[id] = 0);
-    hasCelebratedCompletion = false;
-    triggerUpdates();
-}
-
-function triggerUpdates() {
-    saveQuantities();
-    saveCompleted();
-    renderGrid();
-    if (Object.values(quantities).some(q => q > 0) || Object.values(completedCrafts).some(q => q > 0)) {
-        renderChecklist(); 
-    } else {
-        document.getElementById("checklistContainer").innerHTML = `<div class="empty-state">No active project. Adjust quantities on the Calculator tab to see your goals here.</div>`;
-    }
-    renderHeroBannerOverlay();
-    calculateTotals();
-}
-
-function calculateTotals() {
-    const matTotals = {};
-    const taskDurations = [];
-    let activeItemCount = 0;
-
-    [...items, ...pets].forEach(item => {
-        const activeQty = quantities[item.id] || 0;
-        if (activeQty > 0) {
-            activeItemCount += activeQty;
-            Object.entries(item.mats).forEach(([mat, count]) => {
-                matTotals[mat] = (matTotals[mat] || 0) + (count * activeQty);
-            });
-            for (let i = 0; i < activeQty; i++) taskDurations.push(item.timeMinutes);
-        }
-    });
-
-    const matsGridEl = document.getElementById("materialsGrid");
-    matsGridEl.innerHTML = "";
-
-    const categoryOrder = { "Event Materials": 1, "Gathering & Spawns": 2, "Mining": 3, "Mega Mart": 4, "Cooking": 5, "Farming": 6, "Furniture Shop": 7, "Pet Paradise": 8 };
-
-    const activeMats = Object.entries(matTotals)
-        .filter(([_, count]) => count > 0)
-        .map(([name, count]) => ({ name, count, category: getCategoryForMaterial(name) }))
-        .sort((a, b) => (categoryOrder[a.category] || 99) - (categoryOrder[b.category] || 99) || b.count - a.count);
-
-    if (activeMats.length === 0) {
-        matsGridEl.innerHTML = `<div class="mat-tile" style="grid-column: 1 / -1; justify-content: center;"><span class="tile-title">No Active Materials Selected</span></div>`;
-    } else {
-        activeMats.forEach(m => {
-            const badgeMap = {
-                "Mega Mart": { text: "Mart", color: "var(--accent-green)" },
-                "Furniture Shop": { text: "Shop", color: "var(--accent-green)" },
-                "Mining": { text: "Mine", color: "#A0A0A0" },
-                "Gathering & Spawns": { text: "Gather", color: "var(--accent-blue)" },
-                "Pet Paradise": { text: "Pet", color: "var(--accent-pet)" },
-                "Cooking": { text: "Cook", color: "#E65100" },
-                "Farming": { text: "Farm", color: "var(--accent-crop)" }
-            };
-            const badgeStyle = badgeMap[m.category] || { text: "Event", color: "var(--accent-gold)" };
-
-            const tile = document.createElement("div");
-            tile.className = "mat-tile";
-            tile.innerHTML = `
-                <div style="display: flex; flex-direction: column; gap: 2px;">
-                    <span class="tile-title">${m.name}</span>
-                    <span style="font-size: 0.65rem; color: ${badgeStyle.color}; font-weight: bold; text-transform: uppercase;">[${badgeStyle.text}]</span>
-                </div>
-                <span class="tile-count">${m.count.toLocaleString()}</span>`;
-            matsGridEl.appendChild(tile);
-        });
-    }
-
-    document.getElementById("totalTimeDisplay").innerText = `⏱ ${formatTime(calculateParallelTime(taskDurations, 4))} | ${activeItemCount} Active Items`;
-}
-
-function calculateParallelTime(durations, maxSlots) {
-    if (durations.length === 0) return 0;
-    durations.sort((a, b) => b - a);
-    const slots = new Array(maxSlots).fill(0);
-    durations.forEach(duration => {
-        let earliestSlot = 0;
-        for (let i = 1; i < maxSlots; i++) if (slots[i] < slots[earliestSlot]) earliestSlot = i;
-        slots[earliestSlot] += duration;
-    });
-    return Math.max(...slots);
-}
-
-// Streamlined Index Loaders
-function showArchiveView(title) {
-    document.getElementById('activeEventContainer').style.display = 'none';
-    document.getElementById('archiveContainer').style.display = 'block';
-    document.getElementById('archiveTitle').innerText = title;
-    document.getElementById('homeBtn').style.display = 'block';
-    document.getElementById('tabBtnContainer').style.display = 'none';
-    if (document.getElementById('drawer').classList.contains('open')) toggleDrawer();
-}
-
-function loadGenericArchive(title, dataVarName) {
-    showArchiveView(title);
-    const grid = document.getElementById('archiveGrid');
-    grid.innerHTML = "";
-    
-    const archiveData = window[dataVarName];
-    if (!archiveData) {
-        grid.innerHTML = '<div style="color: #d9534f; text-align: center; grid-column: 1 / -1;">Error: Data not found!</div>';
-        return;
-    }
-
-    archiveData.forEach(item => {
-        const matString = Object.entries(item.mats).map(([mat, count]) => `${count} ${mat}`).join(", ");
-        const imgHtml = item.image ? `<div class="card-img-container"><img src="${item.image}" alt="${item.name}" class="index-preview-img"></div>` : '';
-        const card = document.createElement("div");
-        card.className = "glossary-card";
-        card.innerHTML = `
-            ${imgHtml}
-            <div class="glossary-title">${item.name}</div>
-            <div class="glossary-sub">⏱️ Craft Time: ${formatTime(item.timeMinutes)}</div>
-            <div class="glossary-lore">"${item.lore}"</div>
-            <div class="glossary-source">📦 Materials: ${matString}</div>
-        `;
-        grid.appendChild(card);
-    });
-}
-
-function loadActiveEventIndex() {
-    showArchiveView("Giant Veggie Catalog & Lore");
-    const grid = document.getElementById('archiveGrid');
-    grid.innerHTML = "";
-
-    if (items.length === 0 && pets.length === 0) {
-        grid.innerHTML = `<div class="empty-state" style="grid-column: 1 / -1;">⏳ Catalog details are being retrieved during maintenance!</div>`;
-        return;
-    }
-
-    const appendSection = (titleText, titleColor, dataArray, isCropFilter = null) => {
-        if (!dataArray || dataArray.length === 0) return;
-        const header = document.createElement("h2");
-        header.style.cssText = `grid-column: 1 / -1; color: ${titleColor}; border-bottom: 2px solid ${titleColor}; padding-bottom: 6px; margin: 24px 0 4px; font-size: 1.1rem; text-transform: uppercase;`;
-        header.innerText = titleText;
-        grid.appendChild(header);
-
-        dataArray.forEach(item => {
-            const matString = item.mats ? Object.entries(item.mats).map(([mat, count]) => `${count} ${mat}`).join(", ") : "";
-            const imgHtml = item.image ? `<div class="card-img-container"><img src="${item.image}" alt="${item.name}" class="index-preview-img"></div>` : '';
-            const card = document.createElement("div");
-            card.className = "glossary-card";
-            if (item.type === 'crop') card.style.borderColor = "rgba(230, 81, 0, 0.8)";
-            
-            card.innerHTML = `
-                ${imgHtml}
-                <div class="glossary-title" ${item.type === 'crop' ? 'style="color: var(--accent-crop);"' : ''}>${item.name}</div>
-                ${item.timeMinutes ? `<div class="glossary-sub">⏱️ Craft Time: ${formatTime(item.timeMinutes)}</div>` : ''}
-                <div class="glossary-lore">"${item.lore}"</div>
-                ${matString ? `<div class="glossary-source">📦 Materials: ${matString}</div>` : ''}
-                ${item.source ? `<div class="glossary-source">📍 Location: ${item.source}</div>` : ''}
-            `;
-            grid.appendChild(card);
-        });
-    };
-
-    appendSection("🔨 Furniture & Crop", "var(--accent-gold)", items);
-    appendSection("🐾 Pets", "var(--accent-pet)", pets);
-    appendSection("📌 Event Materials", "var(--accent-blue)", glossary);
-}
-
-function loadCoreIndex() {
-    showArchiveView("PlayTogether Core Index");
-    const grid = document.getElementById('archiveGrid');
-    grid.innerHTML = "";
-
-    if (typeof coreGlossary === 'undefined') {
-        grid.innerHTML = '<div style="color: #d9534f; text-align: center; grid-column: 1 / -1;">Error: data not found!</div>';
-        return;
-    }
-
-    coreGlossary.forEach(mat => {
-        const card = document.createElement("div");
-        card.className = "glossary-card";
-        card.innerHTML = `
-            <div class="glossary-title">${mat.name}</div>
-            <div class="glossary-lore">"${mat.lore}"</div>
-            <div class="glossary-source">📍 Source: ${mat.source}</div>
-        `;
-        grid.appendChild(card);
-    });
-}
-
-// Initialization
-loadSavedData();
-renderGrid();
-calculateTotals();
-</script>
-
+    <script src="js/music_box_village_data.js"></script>
+    <script src="js/event_registry.js"></script>
+    <script src="js/app.js"></script>
 </body>
 </html>
