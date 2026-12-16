@@ -7,13 +7,13 @@
     "use strict";
 
     // --- STATE ---
+    const CRAFT_SLOTS = 4;
     const activeEvent = getEventById(PT_ACTIVE_EVENT_ID);
     const activeData = getEventDataset(activeEvent);
 
     let quantities = {};
     let completedCrafts = {};
     let ownedMaterials = {};
-    let workshopSlots = 4;
     let currentCategory = "furniture";
     let currentTab = "calculatorTab";
     let selectedOnlyFilter = false;
@@ -199,7 +199,6 @@
     const KEY_QTY = `pt2_${activeEvent.id}_quantities`;
     const KEY_DONE = `pt2_${activeEvent.id}_completed`;
     const KEY_OWNED = `pt2_${activeEvent.id}_owned`;
-    const KEY_SLOTS = "pt2_workshop_slots";
 
     function loadSavedState() {
         try {
@@ -209,13 +208,10 @@
             if (c) completedCrafts = JSON.parse(c) || {};
             const o = localStorage.getItem(KEY_OWNED);
             if (o) ownedMaterials = JSON.parse(o) || {};
-            const s = parseInt(localStorage.getItem(KEY_SLOTS), 10);
-            if (s >= 1 && s <= 4) workshopSlots = s;
         } catch (e) {
             quantities = {};
             completedCrafts = {};
             ownedMaterials = {};
-            workshopSlots = 4;
         }
     }
 
@@ -224,7 +220,6 @@
             localStorage.setItem(KEY_QTY, JSON.stringify(quantities));
             localStorage.setItem(KEY_DONE, JSON.stringify(completedCrafts));
             localStorage.setItem(KEY_OWNED, JSON.stringify(ownedMaterials));
-            localStorage.setItem(KEY_SLOTS, String(workshopSlots));
         } catch (e) {}
     }
 
@@ -406,23 +401,6 @@
         `;
     }
 
-    // --- SLOT SELECTOR ---
-    function renderSlotSelector() {
-        document.querySelectorAll(".slot-pill").forEach(btn => {
-            const val = parseInt(btn.getAttribute("data-slots"), 10);
-            const isActive = val === workshopSlots;
-            btn.classList.toggle("active", isActive);
-            btn.setAttribute("aria-pressed", String(isActive));
-        });
-    }
-
-    window.setWorkshopSlots = function (count) {
-        workshopSlots = Math.max(1, Math.min(4, count));
-        saveState();
-        renderSlotSelector();
-        renderBottomSheet(true);
-    };
-
     // --- QUICK ACTIONS & SORTING ---
     window.addOneOfEach = function () {
         const list = currentCategory === "furniture" ? activeData.items : activeData.pets;
@@ -521,9 +499,13 @@
                         onkeydown="handleCardKey(event, () => openItemModalById('${escapeJsAttr(item.id)}'))"
                     >
                         <div class="sprite-stage">
-                            <span class="stage-time-chip">⏱ ${escapeHtml(formatTime(item.timeMinutes))}</span>
-                            <span class="stage-info-hint" aria-hidden="true">i</span>
-                            ${item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" class="sprite-img" loading="lazy">` : ""}
+                            <div class="stage-top-bar">
+                                <span class="stage-time-chip">⏱ ${escapeHtml(formatTime(item.timeMinutes))}</span>
+                                <span class="stage-info-hint" aria-hidden="true">i</span>
+                            </div>
+                            <div class="stage-art">
+                                ${item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" class="sprite-img" loading="lazy">` : ""}
+                            </div>
                         </div>
                         <div class="item-title">${escapeHtml(item.name)}</div>
                         <div class="card-mats-row">${buildMaterialChipsHtml(item.mats)}</div>
@@ -787,10 +769,14 @@
                         onclick="openCatalogModal('${payloadKey}')"
                         onkeydown="handleCardKey(event, () => openCatalogModal('${payloadKey}'))"
                     >
-                        <div class="sprite-stage" style="height: 126px;">
-                            ${entry.timeMinutes ? `<span class="stage-time-chip">⏱ ${escapeHtml(formatTime(entry.timeMinutes))}</span>` : ""}
-                            <span class="stage-info-hint" aria-hidden="true">i</span>
-                            ${entry.image ? `<img src="${escapeHtml(entry.image)}" alt="${escapeHtml(entry.name)}" class="sprite-img" loading="lazy">` : ""}
+                        <div class="sprite-stage">
+                            <div class="stage-top-bar">
+                                ${entry.timeMinutes ? `<span class="stage-time-chip">⏱ ${escapeHtml(formatTime(entry.timeMinutes))}</span>` : "<span></span>"}
+                                <span class="stage-info-hint" aria-hidden="true">i</span>
+                            </div>
+                            <div class="stage-art">
+                                ${entry.image ? `<img src="${escapeHtml(entry.image)}" alt="${escapeHtml(entry.name)}" class="sprite-img" loading="lazy">` : ""}
+                            </div>
                         </div>
                         <div class="item-title">${escapeHtml(entry.name)}</div>
                         ${entry.lore ? `<p class="catalog-lore">"${escapeHtml(entry.lore)}"</p>` : ""}
@@ -825,14 +811,13 @@
             badge.style.display = activeCount > 0 ? "inline-block" : "none";
         }
 
-        const parallelMins = calculateParallelTime(durations, workshopSlots);
+        const parallelMins = calculateParallelTime(durations, CRAFT_SLOTS);
         const remainingEventMins = getEventRemainingMinutes();
         const exceedsEvent = remainingEventMins !== null && remainingEventMins > 0 && parallelMins > remainingEventMins;
 
         const sheetEl = document.getElementById("bottomSheet");
         const timeEl = document.getElementById("dockTime");
         const countEl = document.getElementById("dockItems");
-        const slotEl = document.getElementById("dockSlotTag");
         const currEl = document.getElementById("dockCurrencyPill");
 
         if (sheetEl) sheetEl.classList.toggle("time-warning", exceedsEvent);
@@ -841,7 +826,6 @@
             timeEl.classList.toggle("warn", exceedsEvent);
         }
         if (countEl) countEl.textContent = `${activeCount} ${activeCount === 1 ? "Item" : "Items"}`;
-        if (slotEl) slotEl.textContent = `${workshopSlots} ${workshopSlots === 1 ? "Slot" : "Slots"}`;
 
         // Glanceable Event Currency Pill right in collapsed dock bar
         if (currEl) {
@@ -896,7 +880,7 @@
                 <div>
                     ${exceedsEvent
                         ? `<span class="sheet-eta-warn">⚠️ Queue (${escapeHtml(formatTime(parallelMins))}) exceeds remaining event time!</span>`
-                        : `<span>🏁 Est. finish (${workshopSlots} ${workshopSlots === 1 ? "slot" : "slots"}): <strong>${escapeHtml(etaStr || "Now")}</strong></span>`
+                        : `<span>🏁 Est. finish: <strong>${escapeHtml(etaStr || "Now")}</strong></span>`
                     }
                 </div>
                 <div style="display:flex;align-items:center;gap:8px;">
@@ -1300,7 +1284,6 @@
         loadSavedState();
         applyEventTheme(activeEvent);
         renderHero();
-        renderSlotSelector();
 
         const furnBtn = document.getElementById("subTabFurniture");
         const petsBtn = document.getElementById("subTabPets");

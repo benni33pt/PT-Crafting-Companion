@@ -14,7 +14,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/styles.css">
+    <link rel="stylesheet" href="css/styles.css?v=2.0.1">
 </head>
 <body>
     <div class="ambient-backdrop" aria-hidden="true"></div>
@@ -78,16 +78,6 @@
                             <button type="button" role="tab" aria-selected="true" class="seg-btn active-furniture" id="subTabFurniture" onclick="switchCategory('furniture')">🔨 Music Box Workshop</button>
                             <button type="button" role="tab" aria-selected="false" class="seg-btn" id="subTabPets" onclick="switchCategory('pets')">🐾 Mouse Workshop</button>
                         </div>
-
-                        <div class="slot-control" role="group" aria-label="Unlocked workshop slots">
-                            <span class="slot-label">Slots</span>
-                            <div class="slot-pills">
-                                <button type="button" class="slot-pill" data-slots="1" aria-pressed="false" onclick="setWorkshopSlots(1)">1</button>
-                                <button type="button" class="slot-pill" data-slots="2" aria-pressed="false" onclick="setWorkshopSlots(2)">2</button>
-                                <button type="button" class="slot-pill" data-slots="3" aria-pressed="false" onclick="setWorkshopSlots(3)">3</button>
-                                <button type="button" class="slot-pill active" data-slots="4" aria-pressed="true" onclick="setWorkshopSlots(4)">4</button>
-                            </div>
-                        </div>
                     </div>
 
                     <div class="quick-actions-row">
@@ -144,7 +134,6 @@
                     <span class="metric-divider">·</span>
                     <span class="metric-items" id="dockItems">0 Items</span>
                     <span class="metric-currency-pill" id="dockCurrencyPill" style="display:none;"></span>
-                    <span class="metric-slot-tag" id="dockSlotTag">4 Slots</span>
                 </div>
                 <span class="sheet-toggle-pill" id="sheetToggleLabel">Materials ▴</span>
             </div>
@@ -213,9 +202,9 @@
     </div>
 
     <!-- Zero-dependency Global Data Scripts (file:// & GitHub Pages compatible) -->
-    <script src="js/playtogether_core.js"></script>
-    <script src="js/music_box_village_data.js"></script>
-    <script src="js/event_registry.js"></script>
-    <script src="js/app.js"></script>
+    <script src="js/playtogether_core.js?v=2.0.1"></script>
+    <script src="js/music_box_village_data.js?v=2.0.1"></script>
+    <script src="js/event_registry.js?v=2.0.1"></script>
+    <script src="js/app.js?v=2.0.1"></script>
 </body>
 </html>
