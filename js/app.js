@@ -78,29 +78,6 @@
         return `${hrs}h ${mins}m`;
     }
 
-    function formatFinishEta(minutesFromNow) {
-        if (!minutesFromNow || minutesFromNow <= 0) return null;
-        const now = new Date();
-        const finish = new Date(now.getTime() + minutesFromNow * 60000);
-        const sameDay =
-            now.getFullYear() === finish.getFullYear() &&
-            now.getMonth() === finish.getMonth() &&
-            now.getDate() === finish.getDate();
-
-        const tomorrow = new Date(now);
-        tomorrow.setDate(now.getDate() + 1);
-        const isTomorrow =
-            tomorrow.getFullYear() === finish.getFullYear() &&
-            tomorrow.getMonth() === finish.getMonth() &&
-            tomorrow.getDate() === finish.getDate();
-
-        const timeStr = finish.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-        if (sameDay) return `Today, ${timeStr}`;
-        if (isTomorrow) return `Tomorrow, ${timeStr}`;
-        const dateStr = finish.toLocaleDateString([], { month: "short", day: "numeric" });
-        return `${dateStr}, ${timeStr}`;
-    }
-
     function getEventRemainingMinutes() {
         if (!activeEvent.endUtcISO) return null;
         const diffMs = new Date(activeEvent.endUtcISO).getTime() - Date.now();
@@ -869,24 +846,18 @@
             .sort((a, b) => a.cat.order - b.cat.order || b.remaining - a.remaining || b.totalNeeded - a.totalNeeded);
 
         if (!entries.length) {
-            container.innerHTML = `<div class="empty-state" style="padding: 22px;">Select items on the Calculator to see required materials and estimated finish time here.</div>`;
+            container.innerHTML = `<div class="empty-state" style="padding: 22px;">Select items on the Calculator to see required materials here.</div>`;
             return;
         }
 
-        const etaStr = formatFinishEta(parallelMins);
         const hasAnyOwned = Object.values(ownedMaterials).some(v => v > 0);
         let html = `
             <div class="sheet-meta-bar">
-                <div>
-                    ${exceedsEvent
-                        ? `<span class="sheet-eta-warn">⚠️ Queue (${escapeHtml(formatTime(parallelMins))}) exceeds remaining event time!</span>`
-                        : `<span>🏁 Est. finish: <strong>${escapeHtml(etaStr || "Now")}</strong></span>`
-                    }
-                </div>
-                <div style="display:flex;align-items:center;gap:8px;">
-                    <span class="sheet-owned-hint">Tap any material to set owned bag count</span>
-                    ${hasAnyOwned ? `<button type="button" class="sheet-clear-owned-btn" onclick="clearOwnedMaterials()">Clear Owned</button>` : ""}
-                </div>
+                ${exceedsEvent
+                    ? `<span class="sheet-eta-warn">⚠️ Queue (${escapeHtml(formatTime(parallelMins))}) exceeds remaining event time!</span>`
+                    : `<span class="sheet-owned-hint">Tap any material to track what you own</span>`
+                }
+                ${hasAnyOwned ? `<button type="button" class="sheet-clear-owned-btn" onclick="clearOwnedMaterials()">Clear Owned</button>` : ""}
             </div>
         `;
 
@@ -897,6 +868,7 @@
         });
 
         grouped.forEach((groupItems, groupName) => {
+            const isSingle = groupItems.length === 1;
             html += `
                 <div class="sheet-group">
                     <div class="sheet-group-label">${escapeHtml(groupName)}</div>
@@ -912,7 +884,7 @@
 
                             return `
                                 <div
-                                    class="mat-tile ${m.ready ? "is-ready" : ""}"
+                                    class="mat-tile ${m.ready ? "is-ready" : ""} ${isSingle ? "full-row" : ""}"
                                     role="button"
                                     tabindex="0"
                                     aria-label="${escapeHtml(m.name)}: ${m.remaining} remaining"
@@ -1022,28 +994,54 @@
             const needed = totals[entry.name] || 0;
             const owned = ownedMaterials[entry.name] || 0;
             const rem = Math.max(0, needed - owned);
+            const isLargeUnit = entry.name === activeEvent.eventCurrency || needed >= 100;
+            const escapedMat = escapeJsAttr(entry.name);
+
+            const quickStepButtons = isLargeUnit
+                ? `
+                    <button type="button" class="modal-step-chip" onclick="adjustOwned('${escapedMat}', -500)">−500</button>
+                    <button type="button" class="modal-step-chip" onclick="adjustOwned('${escapedMat}', 100)">+100</button>
+                    <button type="button" class="modal-step-chip" onclick="adjustOwned('${escapedMat}', 500)">+500</button>
+                    <button type="button" class="modal-step-chip" onclick="adjustOwned('${escapedMat}', 1000)">+1,000</button>
+                `
+                : `
+                    <button type="button" class="modal-step-chip" onclick="adjustOwned('${escapedMat}', -5)">−5</button>
+                    <button type="button" class="modal-step-chip" onclick="adjustOwned('${escapedMat}', -1)">−1</button>
+                    <button type="button" class="modal-step-chip" onclick="adjustOwned('${escapedMat}', 1)">+1</button>
+                    <button type="button" class="modal-step-chip" onclick="adjustOwned('${escapedMat}', 5)">+5</button>
+                `;
+
             controlsHtml = `
                 <div class="modal-qty-bar">
-                    <div class="modal-qty-row">
-                        <div>
-                            <div class="modal-qty-label">Owned in Bag</div>
-                            <div style="font-size:0.74rem;color:var(--text-muted);" id="modalOwnedStatus">
-                                ${needed > 0
-                                    ? (rem === 0 ? `✓ Ready! (Need ${needed.toLocaleString()})` : `${rem.toLocaleString()} more needed (of ${needed.toLocaleString()})`)
-                                    : "Not currently in your active queue"
-                                }
-                            </div>
-                        </div>
-                        <div class="qty-stepper" style="width: 152px;">
-                            <button type="button" class="step-btn" onclick="adjustOwned('${escapeJsAttr(entry.name)}', -1)">−</button>
-                            <input type="number" min="0" id="modalOwnedInput" class="qty-input" value="${owned}" onchange="setOwned('${escapeJsAttr(entry.name)}', this.value)" onfocus="this.select()">
-                            <button type="button" class="step-btn plus" onclick="adjustOwned('${escapeJsAttr(entry.name)}', 1)">+</button>
+                    <div>
+                        <div class="modal-qty-label">Owned in Bag</div>
+                        <div style="font-size:0.76rem;color:var(--text-muted);margin-top:2px;" id="modalOwnedStatus">
+                            ${needed > 0
+                                ? (rem === 0 ? `✓ Ready! (Need ${needed.toLocaleString()})` : `${rem.toLocaleString()} more needed (of ${needed.toLocaleString()})`)
+                                : "Not currently in your active queue"
+                            }
                         </div>
                     </div>
+                    <div class="modal-owned-input-wrap">
+                        <input
+                            type="number"
+                            inputmode="numeric"
+                            pattern="[0-9]*"
+                            min="0"
+                            id="modalOwnedInput"
+                            class="modal-owned-input"
+                            placeholder="0"
+                            value="${owned > 0 ? owned : ""}"
+                            aria-label="Owned ${escapeHtml(entry.name)} in bag"
+                            oninput="setOwned('${escapedMat}', this.value, true)"
+                            onfocus="this.select()"
+                        >
+                    </div>
+                    <div class="modal-quick-steps">${quickStepButtons}</div>
                     ${needed > 0 ? `
                         <div class="modal-owned-shortcuts">
-                            <button type="button" class="modal-shortcut-btn ready" onclick="setOwned('${escapeJsAttr(entry.name)}', ${needed})">✓ Mark All Owned (${needed.toLocaleString()})</button>
-                            <button type="button" class="modal-shortcut-btn" onclick="setOwned('${escapeJsAttr(entry.name)}', 0)">Reset to 0</button>
+                            <button type="button" class="modal-shortcut-btn ready" onclick="setOwned('${escapedMat}', ${needed})">✓ Mark All Owned (${needed.toLocaleString()})</button>
+                            <button type="button" class="modal-shortcut-btn" onclick="setOwned('${escapedMat}', 0)">Clear</button>
                         </div>
                     ` : ""}
                 </div>
@@ -1095,11 +1093,11 @@
     };
 
     // --- OWNED MATERIAL HANDLERS ---
-    function refreshOwnedModalDisplay(matName) {
+    function refreshOwnedModalDisplay(matName, fromTyping) {
         if (inspectedMaterialName !== matName) return;
         const owned = ownedMaterials[matName] || 0;
         const input = document.getElementById("modalOwnedInput");
-        if (input) input.value = owned;
+        if (input && !fromTyping) input.value = owned > 0 ? String(owned) : "";
         const status = document.getElementById("modalOwnedStatus");
         if (status) {
             const { totals } = computeActiveMaterialTotals();
@@ -1111,13 +1109,13 @@
         }
     }
 
-    window.setOwned = function (matName, rawVal) {
+    window.setOwned = function (matName, rawVal, fromTyping) {
         const val = Math.max(0, parseInt(rawVal, 10) || 0);
         if (val === 0) delete ownedMaterials[matName];
         else ownedMaterials[matName] = val;
         saveState();
         renderBottomSheet(false);
-        refreshOwnedModalDisplay(matName);
+        refreshOwnedModalDisplay(matName, Boolean(fromTyping));
     };
 
     window.adjustOwned = function (matName, delta) {

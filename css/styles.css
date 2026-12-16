@@ -1396,9 +1396,10 @@ button, input, select, a, [role="button"] {
 .sheet-body {
     max-width: 1080px;
     margin: 0 auto;
-    padding: 4px 18px 20px;
+    padding: 4px 14px 20px;
     max-height: 56vh;
     overflow-y: auto;
+    overflow-x: hidden;
 }
 
 .sheet-meta-bar {
@@ -1464,6 +1465,7 @@ button, input, select, a, [role="button"] {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
     gap: 8px;
+    width: 100%;
 }
 
 .mat-tile {
@@ -1474,9 +1476,15 @@ button, input, select, a, [role="button"] {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 8px;
+    min-width: 0;
+    overflow: hidden;
     cursor: pointer;
     transition: background 0.18s, border-color 0.18s, transform 0.14s;
+}
+
+.mat-tile.full-row {
+    grid-column: 1 / -1;
 }
 
 .mat-tile:hover {
@@ -1766,9 +1774,17 @@ body.no-dock .toast-container {
 
 .modal-close {
     position: absolute;
-    top: 14px;
-    right: 14px;
+    top: 28px;
+    right: 28px;
     z-index: 2;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: rgba(14, 11, 20, 0.72);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    font-size: 0.95rem;
 }
 
 .modal-sprite-stage {
@@ -1909,6 +1925,66 @@ body.no-dock .toast-container {
     color: var(--text-secondary);
 }
 
+.modal-owned-input-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(0, 0, 0, 0.38);
+    border: 1px solid var(--border-accent);
+    border-radius: 12px;
+    padding: 4px;
+    width: 100%;
+}
+
+.modal-owned-input {
+    flex: 1;
+    min-width: 0;
+    height: 38px;
+    text-align: center;
+    background: transparent;
+    border: none;
+    color: var(--text-primary);
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.12rem;
+    padding: 0 8px;
+}
+
+.modal-owned-input::-webkit-outer-spin-button,
+.modal-owned-input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+}
+
+.modal-owned-input[type=number] {
+    -moz-appearance: textfield;
+}
+
+.modal-quick-steps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.modal-step-chip {
+    height: 34px;
+    border-radius: 9px;
+    border: 1px solid var(--border-subtle);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-weight: 700;
+    font-size: 0.78rem;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+}
+
+.modal-step-chip:hover {
+    background: var(--accent-soft);
+    border-color: var(--border-accent);
+    color: var(--accent);
+}
+
 .modal-owned-shortcuts {
     display: flex;
     gap: 8px;
@@ -2015,11 +2091,17 @@ body.no-dock .toast-container {
     }
 
     .materials-grid {
-        grid-template-columns: repeat(2, 1fr);
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px;
     }
 
     .mat-tile {
-        padding: 8px 9px;
+        padding: 8px 8px;
+        gap: 6px;
+    }
+
+    .mat-tile-left {
+        gap: 7px;
     }
 
     .mat-tile-icon-wrap {
@@ -2028,7 +2110,11 @@ body.no-dock .toast-container {
     }
 
     .mat-tile-name {
-        font-size: 0.76rem;
+        font-size: 0.74rem;
+    }
+
+    .mat-tile-count {
+        font-size: 0.88rem;
     }
 }
 
