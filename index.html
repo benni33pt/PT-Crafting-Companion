@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>PlayTogether Companion — Music Box Village</title>
 
     <!-- iOS & Android Home Screen App Icons (Cropped Event Hero Art) -->
@@ -21,7 +21,7 @@
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <noscript><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
-    <link rel="stylesheet" href="css/styles.css?v=3.0.4">
+    <link rel="stylesheet" href="css/styles.css?v=3.0.5">
 </head>
 <body>
     <div class="ambient-stage" aria-hidden="true"></div>
@@ -85,7 +85,8 @@
                         <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H12v16H6.5A2.5 2.5 0 0 1 4 17.5v-11Z"></path>
                         <path d="M20 6.5A2.5 2.5 0 0 0 17.5 4H12v16h5.5a2.5 2.5 0 0 0 2.5-2.5v-11Z"></path>
                     </svg>
-                    <span>Materials &amp; Lore</span>
+                    <span class="label-desktop">Materials &amp; Lore</span>
+                    <span class="label-mobile">Lore</span>
                 </button>
             </nav>
 
@@ -229,12 +230,15 @@
             <div class="items-grid" id="calculatorGrid"></div>
 
             <div class="reset-event-wrap">
-                <button type="button" class="reset-event-btn" id="resetEventBtn">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
-                        <path d="M3 3v5h5"></path>
-                    </svg>
-                    <span>Reset Event Quantities &amp; Progress</span>
+                <button type="button" class="reset-event-btn" id="resetEventBtn" aria-label="Hold to reset event quantities and progress">
+                    <span class="reset-fill-bar" id="resetFillBar" aria-hidden="true"></span>
+                    <span class="reset-btn-content">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                            <path d="M3 3v5h5"></path>
+                        </svg>
+                        <span id="resetBtnLabel">Hold to Reset Progress</span>
+                    </span>
                 </button>
             </div>
         </section>
@@ -427,6 +431,6 @@
     <script src="js/music_box_village_data.js?v=3.0.0"></script>
     <script src="js/event_registry.js?v=3.0.0"></script>
     <script src="js/bgm_catalog.js?v=3.0.0"></script>
-    <script src="js/app.js?v=3.0.4"></script>
+    <script src="js/app.js?v=3.0.5"></script>
 </body>
 </html>

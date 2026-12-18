@@ -194,45 +194,162 @@
         }
     });
 
+    let confettiRafId = null;
+
     function launchConfetti() {
         const canvas = document.getElementById("confettiCanvas");
         if (!canvas) return;
-        canvas.style.display = "block";
+        if (confettiRafId) {
+            cancelAnimationFrame(confettiRafId);
+            confettiRafId = null;
+        }
+
         const ctx = canvas.getContext("2d");
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
-        const colors = ["#F5C451", "#E65064", "#3EC99B", "#F4B46C", "#FFFFFF"];
-        const pieces = Array.from({ length: 110 }, () => ({
-            x: Math.random() * canvas.width,
-            y: Math.random() * canvas.height - canvas.height,
-            size: Math.random() * 7 + 4,
-            color: colors[Math.floor(Math.random() * colors.length)],
-            speedY: Math.random() * 3.2 + 2.2,
-            speedX: Math.random() * 2.2 - 1.1,
-            rotation: Math.random() * 360,
-            rotSpeed: Math.random() * 10 - 5
-        }));
-        const start = Date.now();
-        function frame() {
-            ctx.clearRect(0, 0, canvas.width, canvas.height);
-            pieces.forEach(p => {
-                p.y += p.speedY;
-                p.x += p.speedX;
-                p.rotation += p.rotSpeed;
-                ctx.save();
-                ctx.translate(p.x, p.y);
-                ctx.rotate((p.rotation * Math.PI) / 180);
-                ctx.fillStyle = p.color;
-                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
-                ctx.restore();
-            });
-            if (Date.now() - start < 3000) requestAnimationFrame(frame);
-            else {
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-                canvas.style.display = "none";
+        if (!ctx) return;
+
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+        let dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        canvas.style.display = "block";
+
+        const colors = ["#F5C451", "#FFE28A", "#E65064", "#3EC99B", "#A78BFA", "#FFFFFF"];
+        const isNarrow = width < 600;
+        const perCannon = isNarrow ? 36 : 48;
+        const spreadScale = Math.min(1.15, Math.max(0.68, width / 920));
+        const pieces = [];
+
+        function spawnCannon(side, count, delayOffset) {
+            const fromLeft = side === "left";
+            for (let i = 0; i < count; i++) {
+                // Arc upward & inward from upper-left and upper-right corners
+                const baseAngle = fromLeft
+                    ? (-0.42 + Math.random() * 0.92)       // -24° to +29° rightward
+                    : (Math.PI + 0.42 - Math.random() * 0.92);
+                const power = (10.5 + Math.random() * 11.5) * spreadScale;
+                const shapeRoll = Math.random();
+                const shape = shapeRoll < 0.72 ? "ribbon" : (shapeRoll < 0.88 ? "circle" : "diamond");
+
+                pieces.push({
+                    x: fromLeft ? (-6 + Math.random() * 18) : (width + 6 - Math.random() * 18),
+                    y: height * (0.12 + Math.random() * 0.14),
+                    vx: Math.cos(baseAngle) * power,
+                    vy: Math.sin(baseAngle) * power - (2.4 + Math.random() * 2.8),
+                    w: shape === "ribbon" ? (6 + Math.random() * 5) : (4.5 + Math.random() * 3),
+                    h: shape === "ribbon" ? (3.5 + Math.random() * 3.5) : (4.5 + Math.random() * 3),
+                    shape,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rotation: Math.random() * Math.PI * 2,
+                    rotSpeed: (Math.random() - 0.5) * 0.16,
+                    tilt: Math.random() * Math.PI * 2,
+                    tiltSpeed: 0.08 + Math.random() * 0.12,
+                    swayPhase: Math.random() * Math.PI * 2,
+                    swayAmp: 0.35 + Math.random() * 0.75,
+                    swayFreq: 0.04 + Math.random() * 0.04,
+                    gravity: 0.11 + Math.random() * 0.06,
+                    terminalVy: 2.3 + Math.random() * 1.8,
+                    dragX: 0.964 + Math.random() * 0.014,
+                    dragY: 0.982 + Math.random() * 0.008,
+                    alpha: 1,
+                    delay: delayOffset + Math.random() * 160
+                });
             }
         }
-        frame();
+
+        // Primary dual-corner burst + subtle staggered follow-up volley (dispensing stops at ~380ms)
+        spawnCannon("left", Math.round(perCannon * 0.68), 0);
+        spawnCannon("right", Math.round(perCannon * 0.68), 0);
+        spawnCannon("left", Math.round(perCannon * 0.32), 220);
+        spawnCannon("right", Math.round(perCannon * 0.32), 220);
+
+        const startTime = performance.now();
+        let lastTime = startTime;
+
+        function frame(now) {
+            const elapsed = now - startTime;
+            const dtMs = Math.min(34, Math.max(4, now - lastTime));
+            lastTime = now;
+            const dt = dtMs / 16.6667; // normalized to 60fps
+
+            if (window.innerWidth !== width || window.innerHeight !== height) {
+                width = window.innerWidth;
+                height = window.innerHeight;
+                dpr = Math.min(window.devicePixelRatio || 1, 2);
+                canvas.width = Math.round(width * dpr);
+                canvas.height = Math.round(height * dpr);
+                ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+
+            ctx.clearRect(0, 0, width, height);
+            let alive = 0;
+            const fadeStartY = height * 0.82;
+
+            for (let i = 0; i < pieces.length; i++) {
+                const p = pieces[i];
+                if (elapsed < p.delay) {
+                    alive++;
+                    continue;
+                }
+
+                // Air drag + gentle gravity capping at fluttering terminal velocity
+                p.vx *= Math.pow(p.dragX, dt);
+                p.vy *= Math.pow(p.dragY, dt);
+                p.vy = Math.min(p.terminalVy, p.vy + p.gravity * dt);
+
+                p.swayPhase += p.swayFreq * dt;
+                p.x += (p.vx + Math.sin(p.swayPhase) * p.swayAmp) * dt;
+                p.y += p.vy * dt;
+                p.rotation += p.rotSpeed * dt;
+                p.tilt += p.tiltSpeed * dt;
+
+                // Softly fade only near the very bottom so pieces vanish organically as they exit
+                if (p.y > fadeStartY) {
+                    const exitFrac = (p.y - fadeStartY) / Math.max(60, height * 0.22);
+                    p.alpha = Math.max(0, 1 - exitFrac);
+                }
+
+                if (p.y < height + 24 && p.alpha > 0.015 && p.x > -40 && p.x < width + 40) {
+                    alive++;
+                    ctx.save();
+                    ctx.globalAlpha = p.alpha;
+                    ctx.translate(p.x, p.y);
+                    ctx.rotate(p.rotation);
+                    ctx.fillStyle = p.color;
+
+                    const tumble = Math.cos(p.tilt);
+                    if (p.shape === "ribbon") {
+                        ctx.scale(1, Math.max(0.22, Math.abs(tumble)));
+                        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+                    } else if (p.shape === "circle") {
+                        ctx.beginPath();
+                        ctx.arc(0, 0, p.w * 0.45, 0, Math.PI * 2);
+                        ctx.fill();
+                    } else {
+                        ctx.scale(1, Math.max(0.3, Math.abs(tumble)));
+                        ctx.beginPath();
+                        ctx.moveTo(0, -p.w * 0.55);
+                        ctx.lineTo(p.w * 0.48, 0);
+                        ctx.lineTo(0, p.w * 0.55);
+                        ctx.lineTo(-p.w * 0.48, 0);
+                        ctx.closePath();
+                        ctx.fill();
+                    }
+                    ctx.restore();
+                }
+            }
+
+            if (alive > 0) {
+                confettiRafId = requestAnimationFrame(frame);
+            } else {
+                ctx.clearRect(0, 0, width, height);
+                canvas.style.display = "none";
+                confettiRafId = null;
+            }
+        }
+
+        confettiRafId = requestAnimationFrame(frame);
     }
 
     /* =================================================================
@@ -1365,24 +1482,158 @@
         state.sort = e.target.value;
         renderCalculator();
     });
-    document.getElementById("resetEventBtn").addEventListener("click", () => {
-        const snapQ = { ...state.quantities };
-        const snapD = { ...state.completed };
-        const snapO = { ...state.owned };
-        const hasAny = Object.values(snapQ).some(v => v > 0) || Object.values(snapD).some(v => v > 0) || Object.values(snapO).some(v => v > 0);
-        if (!hasAny) return;
-        state.quantities = {};
-        state.completed = {};
-        state.owned = {};
-        hasCelebratedCompletion = false;
-        syncAll();
-        showToast(`Reset ${activeEvent.name} progress`, () => {
-            state.quantities = snapQ;
-            state.completed = snapD;
-            state.owned = snapO;
+    // Hold-to-Reset Progress Button (fills bar while holding; triggers reset on release when full + keeps Undo toast)
+    (function initHoldToReset() {
+        const btn = document.getElementById("resetEventBtn");
+        const fillBar = document.getElementById("resetFillBar");
+        const labelEl = document.getElementById("resetBtnLabel");
+        if (!btn || !fillBar || !labelEl) return;
+
+        const HOLD_MS = 1150;
+        const IDLE_LABEL = "Hold to Reset Progress";
+        let holdRaf = null;
+        let holdStart = 0;
+        let isHolding = false;
+        let isArmed = false;
+        let activePointerId = null;
+        let emptyMsgTimer = null;
+
+        function hasAnyProgress() {
+            return Object.values(state.quantities).some(v => v > 0)
+                || Object.values(state.completed).some(v => v > 0)
+                || Object.values(state.owned).some(v => v > 0);
+        }
+
+        function executeEventReset() {
+            const snapQ = { ...state.quantities };
+            const snapD = { ...state.completed };
+            const snapO = { ...state.owned };
+            if (!hasAnyProgress()) return;
+            state.quantities = {};
+            state.completed = {};
+            state.owned = {};
+            hasCelebratedCompletion = false;
             syncAll();
+            showToast(`Reset ${activeEvent.name} progress`, () => {
+                state.quantities = snapQ;
+                state.completed = snapD;
+                state.owned = snapO;
+                syncAll();
+            });
+        }
+
+        function resetVisual(smooth = true) {
+            if (holdRaf) {
+                cancelAnimationFrame(holdRaf);
+                holdRaf = null;
+            }
+            isHolding = false;
+            isArmed = false;
+            activePointerId = null;
+            btn.classList.remove("is-holding", "is-armed");
+            fillBar.style.transition = smooth ? "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)" : "none";
+            fillBar.style.transform = "scaleX(0)";
+            labelEl.textContent = IDLE_LABEL;
+        }
+
+        function tickHold(now) {
+            if (!isHolding) return;
+            const progress = Math.min(1, (now - holdStart) / HOLD_MS);
+            fillBar.style.transform = `scaleX(${progress.toFixed(4)})`;
+
+            if (progress >= 1) {
+                if (!isArmed) {
+                    isArmed = true;
+                    btn.classList.add("is-armed");
+                    labelEl.textContent = "Release to Reset";
+                    if (navigator.vibrate) {
+                        try { navigator.vibrate(25); } catch {}
+                    }
+                }
+                holdRaf = null;
+                return;
+            }
+            holdRaf = requestAnimationFrame(tickHold);
+        }
+
+        function startHold(pointerId) {
+            if (isHolding) return;
+            if (!hasAnyProgress()) {
+                if (emptyMsgTimer) clearTimeout(emptyMsgTimer);
+                labelEl.textContent = "Nothing to Reset";
+                emptyMsgTimer = setTimeout(() => {
+                    labelEl.textContent = IDLE_LABEL;
+                }, 1100);
+                return;
+            }
+            if (emptyMsgTimer) {
+                clearTimeout(emptyMsgTimer);
+                emptyMsgTimer = null;
+            }
+            isHolding = true;
+            isArmed = false;
+            activePointerId = pointerId;
+            holdStart = performance.now();
+            btn.classList.add("is-holding");
+            btn.classList.remove("is-armed");
+            fillBar.style.transition = "none";
+            fillBar.style.transform = "scaleX(0)";
+            labelEl.textContent = "Keep Holding...";
+            holdRaf = requestAnimationFrame(tickHold);
+        }
+
+        function finishHold(shouldTrigger) {
+            if (!isHolding) return;
+            const readyToReset = shouldTrigger && isArmed;
+            resetVisual(true);
+            if (readyToReset) executeEventReset();
+        }
+
+        btn.addEventListener("pointerdown", e => {
+            if (e.pointerType === "mouse" && e.button !== 0) return;
+            e.preventDefault();
+            try { btn.setPointerCapture(e.pointerId); } catch {}
+            startHold(e.pointerId);
         });
-    });
+
+        btn.addEventListener("pointerup", e => {
+            if (activePointerId !== null && e.pointerId !== activePointerId) return;
+            finishHold(true);
+            try { btn.releasePointerCapture(e.pointerId); } catch {}
+        });
+
+        btn.addEventListener("pointercancel", () => finishHold(false));
+        btn.addEventListener("lostpointercapture", () => {
+            if (isHolding) finishHold(false);
+        });
+        btn.addEventListener("contextmenu", e => e.preventDefault());
+
+        // Keyboard accessibility: hold Space or Enter until filled, then release
+        btn.addEventListener("keydown", e => {
+            if ((e.key === " " || e.key === "Enter") && !e.repeat) {
+                e.preventDefault();
+                startHold(null);
+            } else if (e.key === "Escape" && isHolding) {
+                finishHold(false);
+            }
+        });
+        btn.addEventListener("keyup", e => {
+            if (e.key === " " || e.key === "Enter") {
+                e.preventDefault();
+                finishHold(true);
+            }
+        });
+        btn.addEventListener("blur", () => finishHold(false));
+    })();
+
+    // Disable iOS Safari pinch-to-zoom & double-tap zoom without blocking rapid +/- taps
+    document.addEventListener("gesturestart", e => e.preventDefault(), { passive: false });
+    document.addEventListener("gesturechange", e => e.preventDefault(), { passive: false });
+    document.addEventListener("gestureend", e => e.preventDefault(), { passive: false });
+    document.addEventListener("touchmove", e => {
+        if (e.touches && e.touches.length > 1) e.preventDefault();
+    }, { passive: false });
+    document.addEventListener("dblclick", e => e.preventDefault(), { passive: false });
 
     loreRail.addEventListener("click", e => {
         const btn = e.target.closest("[data-lore-filter]");
