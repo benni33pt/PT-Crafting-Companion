@@ -344,6 +344,12 @@
         document.getElementById("workshopActivePill"),
         null
     );
+    const loreRail = document.getElementById("loreFilterGroup");
+    const lorePill = createSlidingPill(
+        loreRail,
+        document.getElementById("loreActivePill"),
+        document.getElementById("loreHoverPill")
+    );
 
     /* =================================================================
        ACTIVE QUEUE COMPUTATIONS (Static Goal - Completed = Remaining)
@@ -1142,7 +1148,13 @@
         }
         if (tabKey === "checklist") renderChecklist();
         if (tabKey === "stats") renderStats();
-        if (tabKey === "lore") renderLore();
+        if (tabKey === "lore") {
+            renderLore();
+            requestAnimationFrame(() => {
+                const activeLoreBtn = loreRail.querySelector(".sub-pill-btn.active");
+                if (activeLoreBtn) lorePill.positionTo(activeLoreBtn, false);
+            });
+        }
     }
 
     primaryRail.addEventListener("click", e => {
@@ -1372,13 +1384,32 @@
         });
     });
 
-    document.getElementById("loreFilterGroup").addEventListener("click", e => {
+    loreRail.addEventListener("click", e => {
         const btn = e.target.closest("[data-lore-filter]");
         if (!btn) return;
         state.loreFilter = btn.dataset.loreFilter;
-        document.querySelectorAll("[data-lore-filter]").forEach(b => b.classList.toggle("is-on", b === btn));
+        loreRail.querySelectorAll("[data-lore-filter]").forEach(b => {
+            const active = b === btn;
+            b.classList.toggle("active", active);
+            b.setAttribute("aria-selected", String(active));
+        });
+        lorePill.positionTo(btn, true);
         btn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
         renderLore();
+    });
+
+    loreRail.addEventListener("keydown", e => {
+        const btns = Array.from(loreRail.querySelectorAll("[data-lore-filter]"));
+        const idx = btns.findIndex(b => b.classList.contains("active"));
+        let nextIdx = idx;
+        if (e.key === "ArrowRight") nextIdx = (idx + 1) % btns.length;
+        else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + btns.length) % btns.length;
+        else if (e.key === "Home") nextIdx = 0;
+        else if (e.key === "End") nextIdx = btns.length - 1;
+        else return;
+        e.preventDefault();
+        btns[nextIdx].focus();
+        btns[nextIdx].click();
     });
 
     // Dock & Drawer & Discord Copy

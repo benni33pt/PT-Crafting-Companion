@@ -975,15 +975,30 @@ input[type="number"] { -moz-appearance: textfield; }
     border-radius: var(--radius-pill);
     background: var(--pill-bg);
     border: 1px solid var(--pill-border);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32), 0 6px 16px -6px rgba(0, 0, 0, 0.5);
+    box-shadow: var(--pill-shadow);
     pointer-events: none;
     transform-origin: center center;
     will-change: transform, width;
+    overflow: hidden;
+    z-index: 2;
+}
+
+.sub-pill-slider::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.30) 50%, transparent 80%);
+    transform: translateX(-120%);
+    opacity: 0;
+}
+
+.sub-pill-slider.is-gliding::after {
+    animation: pillSheen 480ms var(--ease-out-expo) forwards;
 }
 
 .sub-pill-btn {
     position: relative;
-    z-index: 2;
+    z-index: 3;
     height: 36px;
     padding: 0 16px;
     border: none;
@@ -1020,11 +1035,8 @@ input[type="number"] { -moz-appearance: textfield; }
     flex-wrap: wrap;
 }
 
-/* Single-row swipeable horizontal strip for Materials & Lore filters */
-#loreFilterGroup {
-    display: flex;
-    flex-wrap: nowrap;
-    gap: 8px;
+/* Single-row swipeable Liquid-Glass pill rail for Materials & Lore filters */
+.lore-pill-scroll {
     width: 100%;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
@@ -1032,12 +1044,38 @@ input[type="number"] { -moz-appearance: textfield; }
     padding: 2px 0;
 }
 
-#loreFilterGroup::-webkit-scrollbar {
+.lore-pill-scroll::-webkit-scrollbar {
     display: none;
 }
 
-#loreFilterGroup .action-chip {
+.lore-pill-rail {
+    position: relative;
+    display: inline-flex;
+    flex-wrap: nowrap;
+    width: max-content;
+    gap: 2px;
+    padding: 4px;
+    isolation: isolate;
+}
+
+.lore-pill-rail::before {
+    content: "";
+    position: absolute;
+    inset: 1px 16px auto 16px;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+    pointer-events: none;
+    z-index: 4;
+}
+
+.lore-hover-pill {
+    top: 4px;
+    height: calc(100% - 8px);
+}
+
+.lore-pill-rail .sub-pill-btn {
     flex: 0 0 auto;
+    white-space: nowrap;
 }
 
 .search-pill-wrap {
@@ -2398,8 +2436,8 @@ input[type="number"] { -moz-appearance: textfield; }
 
     /* Single-line Workshop Switcher on mobile */
     .toolbar-bar { gap: 8px; margin-bottom: 12px; }
-    .sub-pill-rail { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
-    .sub-pill-btn {
+    #workshopPillRail { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+    #workshopPillRail .sub-pill-btn {
         height: 34px;
         padding: 0 8px;
         gap: 5px;
@@ -2407,7 +2445,7 @@ input[type="number"] { -moz-appearance: textfield; }
         white-space: nowrap;
         justify-content: center;
     }
-    .sub-pill-btn svg { display: none; }
+    #workshopPillRail .sub-pill-btn svg { display: none; }
 
     /* Single-row mobile utility bar with expandable Search pill (Calculator) */
     #calcToolbarControls {
@@ -2416,14 +2454,18 @@ input[type="number"] { -moz-appearance: textfield; }
         gap: 6px;
     }
 
-    /* Full-bleed swipeable single-row Lore filter strip with subtle right fade */
-    #loreFilterGroup {
-        gap: 6px;
+    /* Full-bleed swipeable Liquid-Glass Lore pill rail with subtle right fade */
+    .lore-pill-scroll {
         margin: 0 -14px;
-        padding: 2px 28px 2px 14px;
+        padding: 2px 26px 2px 14px;
         width: calc(100% + 28px);
-        mask-image: linear-gradient(90deg, black 0%, black 90%, transparent 100%);
-        -webkit-mask-image: linear-gradient(90deg, black 0%, black 90%, transparent 100%);
+        mask-image: linear-gradient(90deg, black 0%, black 91%, transparent 100%);
+        -webkit-mask-image: linear-gradient(90deg, black 0%, black 91%, transparent 100%);
+    }
+    .lore-pill-rail .sub-pill-btn {
+        height: 34px;
+        padding: 0 13px;
+        font-size: 0.77rem;
     }
     .label-desktop { display: none; }
     .label-mobile { display: inline; }

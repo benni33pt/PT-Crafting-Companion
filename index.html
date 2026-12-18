@@ -21,7 +21,7 @@
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <noscript><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
-    <link rel="stylesheet" href="css/styles.css?v=3.0.3">
+    <link rel="stylesheet" href="css/styles.css?v=3.0.4">
 </head>
 <body>
     <div class="ambient-stage" aria-hidden="true"></div>
@@ -330,12 +330,16 @@
         <!-- TAB 4: MATERIALS & LORE -->
         <section id="panel-lore" class="tab-panel" role="tabpanel" aria-labelledby="tab-lore">
             <div class="toolbar-bar">
-                <div class="toolbar-controls" id="loreFilterGroup">
-                    <button type="button" class="action-chip is-on" data-lore-filter="all">All</button>
-                    <button type="button" class="action-chip" data-lore-filter="ev_mats">Event Materials</button>
-                    <button type="button" class="action-chip" data-lore-filter="core_used">Core Materials</button>
-                    <button type="button" class="action-chip" data-lore-filter="ev_furn">Music Box Lore</button>
-                    <button type="button" class="action-chip" data-lore-filter="ev_pets">Mouse Workshop Lore</button>
+                <div class="lore-pill-scroll" id="lorePillScroll">
+                    <div class="sub-pill-rail lore-pill-rail" id="loreFilterGroup" role="tablist" aria-label="Filter materials and lore">
+                        <div class="pill-hover-track lore-hover-pill" id="loreHoverPill" aria-hidden="true"></div>
+                        <div class="sub-pill-slider lore-active-pill" id="loreActivePill" aria-hidden="true"></div>
+                        <button type="button" role="tab" aria-selected="true" class="sub-pill-btn active" data-lore-filter="all">All</button>
+                        <button type="button" role="tab" aria-selected="false" class="sub-pill-btn" data-lore-filter="ev_mats">Event Materials</button>
+                        <button type="button" role="tab" aria-selected="false" class="sub-pill-btn" data-lore-filter="core_used">Core Materials</button>
+                        <button type="button" role="tab" aria-selected="false" class="sub-pill-btn" data-lore-filter="ev_furn">Music Box Lore</button>
+                        <button type="button" role="tab" aria-selected="false" class="sub-pill-btn" data-lore-filter="ev_pets">Mouse Workshop Lore</button>
+                    </div>
                 </div>
             </div>
             <div id="loreSectionsContainer"></div>
@@ -423,6 +427,6 @@
     <script src="js/music_box_village_data.js?v=3.0.0"></script>
     <script src="js/event_registry.js?v=3.0.0"></script>
     <script src="js/bgm_catalog.js?v=3.0.0"></script>
-    <script src="js/app.js?v=3.0.3"></script>
+    <script src="js/app.js?v=3.0.4"></script>
 </body>
 </html>
