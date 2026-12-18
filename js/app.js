@@ -1773,11 +1773,17 @@
     scrim.addEventListener("click", closeOverlays);
     document.addEventListener("keydown", e => { if (e.key === "Escape") closeOverlays(); });
 
-    document.getElementById("copyDiscordBtn").addEventListener("click", () => {
-        const badge = document.getElementById("discordCopyBadge");
+    document.getElementById("copyDiscordBtn").addEventListener("click", (e) => {
+        const btn = e.currentTarget;
+        const label = document.getElementById("discordCopyLabel");
         const done = () => {
-            badge.textContent = "Copied!";
-            setTimeout(() => { badge.textContent = "Copy"; }, 1800);
+            btn.classList.add("is-copied");
+            if (label) label.textContent = "Copied!";
+            showToast("Copied Discord: Benni1433");
+            setTimeout(() => {
+                btn.classList.remove("is-copied");
+                if (label) label.textContent = "Discord";
+            }, 1800);
         };
         if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText("Benni1433").then(done).catch(done);
@@ -2506,6 +2512,8 @@
         heroPatchLink.href = activeEvent.patchNotesUrl;
     }
     document.getElementById("heroTitle").textContent = activeEvent.name;
+    const drawerEventName = document.getElementById("drawerEventName");
+    if (drawerEventName) drawerEventName.textContent = activeEvent.name;
     if (activeEvent.tagline) document.getElementById("heroSub").textContent = activeEvent.tagline;
     document.getElementById("workshopFurnLabel").textContent = activeEvent.workshopTitle;
     document.getElementById("workshopPetLabel").textContent = activeEvent.petWorkshopTitle;

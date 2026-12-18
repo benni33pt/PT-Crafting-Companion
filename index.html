@@ -21,7 +21,7 @@
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <noscript><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
-    <link rel="stylesheet" href="css/styles.css?v=3.0.7">
+    <link rel="stylesheet" href="css/styles.css?v=3.0.8">
 </head>
 <body>
     <div class="ambient-stage" aria-hidden="true"></div>
@@ -407,8 +407,14 @@
     <div class="overlay-scrim" id="overlayScrim"></div>
 
     <aside class="side-drawer" id="sideDrawer" aria-label="Navigation hub">
-        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:4px;">
-            <span style="font-family:var(--font-display); font-size:1.1rem; font-weight:600;">Navigation Hub</span>
+        <div class="drawer-header">
+            <div class="drawer-brand">
+                <img src="Images/MusicBoxVillage/app-icon-180.png" alt="" class="drawer-brand-icon">
+                <div class="drawer-brand-text">
+                    <span class="drawer-title">PT Companion</span>
+                    <span class="drawer-subtitle" id="drawerEventName">Music Box Village</span>
+                </div>
+            </div>
             <button type="button" class="glass-icon-btn" id="drawerCloseBtn" aria-label="Close navigation hub" style="width:34px; height:34px;">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                     <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -417,31 +423,150 @@
             </button>
         </div>
 
-        <span class="drawer-label">Mini-Tools</span>
-        <button type="button" class="drawer-link" id="drawerTransferBtn">
-            <span>Transfer Progress</span>
-            <span style="color:var(--accent-gold); font-size:0.74rem; font-weight:700;">Sync</span>
-        </button>
-        <button type="button" class="drawer-link" id="installAppBtn" style="display:none;">
-            <span id="installAppLabel">Add to Home Screen</span>
-            <span id="installAppBadge" style="color:var(--accent-mint); font-size:0.74rem; font-weight:700;">App</span>
-        </button>
-        <a href="ginseng.html" class="drawer-link"><span>Ginseng Pull Odds</span><span style="color:var(--text-muted);">↗</span></a>
+        <span class="drawer-label">App</span>
+        <div class="drawer-group">
+            <button type="button" class="drawer-link" id="drawerTransferBtn">
+                <span class="drawer-link-left">
+                    <span class="drawer-link-icon accent-gold" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M17 3l4 4-4 4"></path>
+                            <path d="M3 7h18"></path>
+                            <path d="M7 21l-4-4 4-4"></path>
+                            <path d="M21 17H3"></path>
+                        </svg>
+                    </span>
+                    <span>Transfer Progress</span>
+                </span>
+                <span class="drawer-pill-badge gold">Sync</span>
+            </button>
+            <button type="button" class="drawer-link" id="installAppBtn" style="display:none;">
+                <span class="drawer-link-left">
+                    <span class="drawer-link-icon accent-mint" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="18" height="18" rx="4"></rect>
+                            <line x1="12" y1="8" x2="12" y2="16"></line>
+                            <line x1="8" y1="12" x2="16" y2="12"></line>
+                        </svg>
+                    </span>
+                    <span id="installAppLabel">Add to Home Screen</span>
+                </span>
+                <span class="drawer-pill-badge mint" id="installAppBadge">App</span>
+            </button>
+        </div>
 
-        <span class="drawer-label">Helpful Play Together Links</span>
-        <a href="https://notice.haegin.kr/article/8586/English" target="_blank" rel="noopener noreferrer" class="drawer-link"><span>Music Box Patch Notes</span><span style="color:var(--text-muted);">↗</span></a>
-        <a href="https://haegin.kr/playtogether/coupon/english.html" target="_blank" rel="noopener noreferrer" class="drawer-link"><span>Coupon Redemption</span><span style="color:var(--text-muted);">↗</span></a>
-        <a href="https://playtogether.fandom.com/wiki/Play_Together_Wiki" target="_blank" rel="noopener noreferrer" class="drawer-link"><span>PlayTogether Wiki</span><span style="color:var(--text-muted);">↗</span></a>
-        <a href="https://notice.haegin.kr/play/prod/lang/English" target="_blank" rel="noopener noreferrer" class="drawer-link"><span>All Official Patch Notes</span><span style="color:var(--text-muted);">↗</span></a>
+        <span class="drawer-label">Community Tools</span>
+        <div class="drawer-group">
+            <a href="https://cowa.gg" target="_blank" rel="noopener noreferrer" class="drawer-tool-card">
+                <span class="drawer-link-icon accent-gold" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                    </svg>
+                </span>
+                <span class="drawer-tool-body">
+                    <span class="drawer-tool-name">cowa.gg</span>
+                    <span class="drawer-tool-sub">Farm Restock &amp; Weather Alerts</span>
+                </span>
+                <span class="drawer-ext-arrow" aria-hidden="true">↗</span>
+            </a>
+            <a href="https://ptdb.grimyard.app" target="_blank" rel="noopener noreferrer" class="drawer-tool-card">
+                <span class="drawer-link-icon accent-mint" aria-hidden="true">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+                        <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"></path>
+                        <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"></path>
+                    </svg>
+                </span>
+                <span class="drawer-tool-body">
+                    <span class="drawer-tool-name">ptdb.grimyard.app</span>
+                    <span class="drawer-tool-sub">Play Together Item Database</span>
+                </span>
+                <span class="drawer-ext-arrow" aria-hidden="true">↗</span>
+            </a>
+        </div>
 
-        <span class="drawer-label">My Stuff</span>
-        <a href="https://playtogether.id/benni" target="_blank" rel="noopener noreferrer" class="drawer-link"><span>Visit My PT House</span><span style="color:var(--text-muted);">↗</span></a>
-        <a href="https://github.com/benni33pt" target="_blank" rel="noopener noreferrer" class="drawer-link"><span>GitHub Profile</span><span style="color:var(--text-muted);">↗</span></a>
-        <a href="https://www.instagram.com/benni33pt" target="_blank" rel="noopener noreferrer" class="drawer-link"><span>Instagram</span><span style="color:var(--text-muted);">↗</span></a>
-        <button type="button" class="drawer-link" id="copyDiscordBtn">
-            <span>Discord: Benni1433</span>
-            <span id="discordCopyBadge" class="drawer-copy-badge">Copy</span>
-        </button>
+        <span class="drawer-label">Official &amp; Wiki</span>
+        <div class="drawer-group">
+            <a href="https://haegin.kr/playtogether/coupon/english.html" target="_blank" rel="noopener noreferrer" class="drawer-link">
+                <span class="drawer-link-left">
+                    <span class="drawer-link-icon" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"></path>
+                            <path d="M13 5v2"></path>
+                            <path d="M13 17v2"></path>
+                            <path d="M13 11v2"></path>
+                        </svg>
+                    </span>
+                    <span>Coupon Redemption</span>
+                </span>
+                <span class="drawer-ext-arrow" aria-hidden="true">↗</span>
+            </a>
+            <a href="https://playtogether.fandom.com/wiki/Play_Together_Wiki" target="_blank" rel="noopener noreferrer" class="drawer-link">
+                <span class="drawer-link-left">
+                    <span class="drawer-link-icon" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H12v16H6.5A2.5 2.5 0 0 1 4 17.5v-11Z"></path>
+                            <path d="M20 6.5A2.5 2.5 0 0 0 17.5 4H12v16h5.5a2.5 2.5 0 0 0 2.5-2.5v-11Z"></path>
+                        </svg>
+                    </span>
+                    <span>PlayTogether Wiki</span>
+                </span>
+                <span class="drawer-ext-arrow" aria-hidden="true">↗</span>
+            </a>
+            <a href="https://notice.haegin.kr/play/prod/lang/English" target="_blank" rel="noopener noreferrer" class="drawer-link">
+                <span class="drawer-link-left">
+                    <span class="drawer-link-icon" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                            <polyline points="14 2 14 8 20 8"></polyline>
+                            <line x1="16" y1="13" x2="8" y2="13"></line>
+                            <line x1="16" y1="17" x2="8" y2="17"></line>
+                        </svg>
+                    </span>
+                    <span>Official News &amp; Notices</span>
+                </span>
+                <span class="drawer-ext-arrow" aria-hidden="true">↗</span>
+            </a>
+        </div>
+
+        <div class="drawer-footer-group">
+            <span class="drawer-label" style="margin-top:0;">Made by Benni</span>
+            <a href="https://playtogether.id/benni" target="_blank" rel="noopener noreferrer" class="drawer-link">
+                <span class="drawer-link-left">
+                    <span class="drawer-link-icon accent-gold" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M3 10.5L12 3l9 7.5"></path>
+                            <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5"></path>
+                        </svg>
+                    </span>
+                    <span>Visit My PT House</span>
+                </span>
+                <span class="drawer-ext-arrow" aria-hidden="true">↗</span>
+            </a>
+            <div class="drawer-social-grid">
+                <a href="https://github.com/benni33pt" target="_blank" rel="noopener noreferrer" class="drawer-social-pill" aria-label="Benni GitHub Profile">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
+                    </svg>
+                    <span>GitHub</span>
+                </a>
+                <a href="https://www.instagram.com/benni33pt" target="_blank" rel="noopener noreferrer" class="drawer-social-pill" aria-label="Benni Instagram">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="2" y="2" width="20" height="20" rx="5"></rect>
+                        <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"></path>
+                        <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+                    </svg>
+                    <span>Instagram</span>
+                </a>
+                <button type="button" class="drawer-social-pill" id="copyDiscordBtn" aria-label="Copy Discord username Benni1433" title="Copy Discord: Benni1433">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                    </svg>
+                    <span id="discordCopyLabel">Discord</span>
+                </button>
+            </div>
+        </div>
     </aside>
 
     <div class="modal-card" id="itemModal" role="dialog" aria-modal="true">
@@ -453,6 +578,6 @@
     <script src="js/music_box_village_data.js?v=3.0.0"></script>
     <script src="js/event_registry.js?v=3.0.0"></script>
     <script src="js/bgm_catalog.js?v=3.0.0"></script>
-    <script src="js/app.js?v=3.0.7"></script>
+    <script src="js/app.js?v=3.0.8"></script>
 </body>
 </html>
