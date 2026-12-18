@@ -1,54 +1,123 @@
-/* =====================================================================
-   PLAYTOGETHER COMPANION 2.0 — CORE APPLICATION ENGINE
-   Zero-dependency vanilla ES6+ (compatible with file:// & GitHub Pages)
-   ===================================================================== */
-
 (function () {
     "use strict";
 
-    // --- STATE ---
     const CRAFT_SLOTS = 4;
     const activeEvent = getEventById(PT_ACTIVE_EVENT_ID);
-    const activeData = getEventDataset(activeEvent);
+    const dataset = getEventDataset(activeEvent);
+    const allItems = [...dataset.items, ...dataset.pets];
 
-    let quantities = {};
-    let completedCrafts = {};
-    let ownedMaterials = {};
-    let currentCategory = "furniture";
-    let currentTab = "calculatorTab";
-    let selectedOnlyFilter = false;
-    let currentSort = "default";
-    let hasCelebratedCompletion = false;
-    let inspectedItemId = null;
-    let inspectedMaterialName = null;
+    // Build Material Metadata Index (event glossary + core glossary)
+    const glossaryMap = new Map();
+    [...dataset.glossary, ...(typeof coreGlossary !== "undefined" ? coreGlossary : [])].forEach(entry => {
+        if (!entry || !entry.name) return;
+        if (!glossaryMap.has(entry.name) || (!glossaryMap.get(entry.name).image && entry.image)) {
+            glossaryMap.set(entry.name, entry);
+        }
+    });
 
-    // Undo toast state
-    let toastTimer = null;
-    let pendingUndoAction = null;
+    /* =================================================================
+       PRODUCTION PERSISTENCE & LOSSLESS v2 -> v3 MIGRATION
+       - Preserves existing live users' pt2_<event>_quantities, completed,
+         and owned keys with ZERO data loss.
+       - Legacy v2 stored `quantities` as "remaining" (decremented on craft).
+         v3 stores `quantities` as static project goals (remaining = goal - done).
+         One-time migration computes goal = legacyRemaining + legacyCompleted.
+       ================================================================= */
+    const STORE_QTY = `pt2_${activeEvent.id}_quantities`;
+    const STORE_DONE = `pt2_${activeEvent.id}_completed`;
+    const STORE_OWNED = `pt2_${activeEvent.id}_owned`;
+    const STORE_SCHEMA = `pt2_${activeEvent.id}_schema_version`;
+    const CURRENT_SCHEMA_VERSION = "3";
 
-    // Material metadata index (name -> { name, lore, source, image })
-    const materialMetaMap = new Map();
-
-    function indexMaterialList(list) {
-        if (!Array.isArray(list)) return;
-        list.forEach(entry => {
-            if (!entry || !entry.name) return;
-            if (!materialMetaMap.has(entry.name) || (!materialMetaMap.get(entry.name).image && entry.image)) {
-                materialMetaMap.set(entry.name, entry);
-            }
-        });
-    }
-
-    function buildMaterialIndex() {
-        materialMetaMap.clear();
-        indexMaterialList(activeData.glossary);
-        if (typeof coreGlossary !== "undefined") {
-            indexMaterialList(coreGlossary);
+    function loadJson(key, fallback) {
+        try {
+            const raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : fallback;
+        } catch {
+            return fallback;
         }
     }
 
-    // --- UTILITIES ---
-    function escapeHtml(str) {
+    function loadAndMigrateState() {
+        const rawQty = loadJson(STORE_QTY, {});
+        const rawDone = loadJson(STORE_DONE, {});
+        const rawOwned = loadJson(STORE_OWNED, {});
+        let schemaVer = null;
+        try { schemaVer = localStorage.getItem(STORE_SCHEMA); } catch {}
+
+        const quantities = {};
+        const completed = {};
+        const owned = {};
+
+        Object.entries(rawOwned || {}).forEach(([k, v]) => {
+            const n = Math.max(0, parseInt(v, 10) || 0);
+            if (n > 0) owned[k] = n;
+        });
+
+        const hasLegacyData =
+            Object.values(rawQty || {}).some(v => (parseInt(v, 10) || 0) > 0) ||
+            Object.values(rawDone || {}).some(v => (parseInt(v, 10) || 0) > 0);
+
+        if (schemaVer !== CURRENT_SCHEMA_VERSION && hasLegacyData) {
+            const allKeys = new Set([...Object.keys(rawQty || {}), ...Object.keys(rawDone || {})]);
+            allKeys.forEach(id => {
+                const legacyRem = Math.max(0, parseInt(rawQty[id], 10) || 0);
+                const legacyDone = Math.max(0, parseInt(rawDone[id], 10) || 0);
+                const goal = legacyRem + legacyDone;
+                if (goal > 0) quantities[id] = goal;
+                if (legacyDone > 0) completed[id] = legacyDone;
+            });
+            try {
+                localStorage.setItem(STORE_QTY, JSON.stringify(quantities));
+                localStorage.setItem(STORE_DONE, JSON.stringify(completed));
+                localStorage.setItem(STORE_OWNED, JSON.stringify(owned));
+                localStorage.setItem(STORE_SCHEMA, CURRENT_SCHEMA_VERSION);
+            } catch {}
+        } else {
+            Object.entries(rawQty || {}).forEach(([id, v]) => {
+                const n = Math.max(0, parseInt(v, 10) || 0);
+                if (n > 0) quantities[id] = n;
+            });
+            Object.entries(rawDone || {}).forEach(([id, v]) => {
+                const goal = quantities[id] || 0;
+                const n = Math.min(goal, Math.max(0, parseInt(v, 10) || 0));
+                if (n > 0) completed[id] = n;
+            });
+            try { localStorage.setItem(STORE_SCHEMA, CURRENT_SCHEMA_VERSION); } catch {}
+        }
+
+        return { quantities, completed, owned };
+    }
+
+    const migrated = loadAndMigrateState();
+    const state = {
+        tab: "calculator",
+        category: "furniture",
+        search: "",
+        selectedOnly: false,
+        sort: "default",
+        loreFilter: "all",
+        quantities: migrated.quantities,
+        completed: migrated.completed,
+        owned: migrated.owned
+    };
+
+    let inspectedItemId = null;
+    let inspectedMaterialName = null;
+    let hasCelebratedCompletion = false;
+    let toastTimer = null;
+    let pendingUndoAction = null;
+
+    function saveState() {
+        try {
+            localStorage.setItem(STORE_QTY, JSON.stringify(state.quantities));
+            localStorage.setItem(STORE_DONE, JSON.stringify(state.completed));
+            localStorage.setItem(STORE_OWNED, JSON.stringify(state.owned));
+            localStorage.setItem(STORE_SCHEMA, CURRENT_SCHEMA_VERSION);
+        } catch {}
+    }
+
+    function esc(str) {
         return String(str == null ? "" : str)
             .replace(/&/g, "&amp;")
             .replace(/</g, "&lt;")
@@ -57,211 +126,93 @@
             .replace(/'/g, "&#39;");
     }
 
-    function escapeJsAttr(str) {
-        return escapeHtml(
-            String(str == null ? "" : str)
-                .replace(/\\/g, "\\\\")
-                .replace(/'/g, "\\'")
-        );
-    }
-
-    function formatTime(minutes) {
-        const total = Math.max(0, Math.round(minutes || 0));
-        const days = Math.floor(total / 1440);
-        const hrs = Math.floor((total % 1440) / 60);
-        const mins = total % 60;
-        if (days > 0) {
-            return hrs > 0 ? `${days}d ${hrs}h ${mins}m` : `${days}d ${mins}m`;
-        }
-        if (hrs === 0) return `${mins}m`;
-        if (mins === 0) return `${hrs}h`;
-        return `${hrs}h ${mins}m`;
+    function fmtDuration(mins) {
+        const total = Math.max(0, Math.round(mins || 0));
+        const d = Math.floor(total / 1440);
+        const h = Math.floor((total % 1440) / 60);
+        const m = total % 60;
+        if (d > 0) return h > 0 ? `${d}d ${h}h ${m}m` : `${d}d ${m}m`;
+        if (h === 0) return `${m}m`;
+        if (m === 0) return `${h}h`;
+        return `${h}h ${m}m`;
     }
 
     function getEventRemainingMinutes() {
         if (!activeEvent.endUtcISO) return null;
-        const diffMs = new Date(activeEvent.endUtcISO).getTime() - Date.now();
-        return Math.floor(diffMs / 60000);
+        return Math.floor((new Date(activeEvent.endUtcISO).getTime() - Date.now()) / 60000);
     }
 
-    function calculateParallelTime(durations, maxSlots) {
-        if (!durations.length) return 0;
-        const slotsCount = Math.max(1, Math.min(4, maxSlots || 4));
-        const sorted = [...durations].sort((a, b) => b - a);
-        const slots = new Array(slotsCount).fill(0);
-        sorted.forEach(duration => {
-            let earliest = 0;
-            for (let i = 1; i < slotsCount; i++) {
-                if (slots[i] < slots[earliest]) earliest = i;
-            }
-            slots[earliest] += duration;
-        });
-        return Math.max(...slots);
-    }
-
-    function getAllActiveCraftables() {
-        return [...activeData.items, ...activeData.pets];
-    }
-
-    function computeActiveMaterialTotals() {
-        const totals = {};
-        const durations = [];
-        let activeCount = 0;
-        getAllActiveCraftables().forEach(item => {
-            const qty = quantities[item.id] || 0;
-            if (qty <= 0) return;
-            activeCount += qty;
-            if (item.mats) {
-                Object.entries(item.mats).forEach(([mat, count]) => {
-                    totals[mat] = (totals[mat] || 0) + count * qty;
-                });
-            }
-            for (let i = 0; i < qty; i++) durations.push(item.timeMinutes || 0);
-        });
-        return { totals, durations, activeCount };
-    }
-
-    function getMaterialCategory(matName, eventConfig) {
-        const ev = eventConfig || activeEvent;
-        if (ev.eventCurrency && matName === ev.eventCurrency) {
-            return { group: "Event Currency", badge: "Event", color: "var(--accent)", order: 1 };
+    function getMaterialCategory(matName) {
+        if (activeEvent.eventCurrency && matName === activeEvent.eventCurrency) {
+            return { group: "Event Currency", badge: "Event", color: "var(--accent-gold)", order: 1 };
         }
-        if (Array.isArray(ev.critters) && ev.critters.includes(matName)) {
-            return { group: "Event Critters (Net)", badge: "Net", color: "var(--accent-secondary)", order: 2 };
+        if (Array.isArray(activeEvent.critters) && activeEvent.critters.includes(matName)) {
+            return { group: "Event Critters (Net)", badge: "Net", color: "var(--accent-rose)", order: 2 };
         }
-        if (Array.isArray(ev.excavation) && ev.excavation.includes(matName)) {
+        if (Array.isArray(activeEvent.excavation) && activeEvent.excavation.includes(matName)) {
             return { group: "Event Excavation", badge: "Dig", color: "var(--accent-pet)", order: 3 };
         }
-
         const fixedGroups = [
-            { group: "Gathering & Wild", badge: "Gather", color: "var(--accent-tertiary)", order: 4, names: ["Tree Branch", "Eurasian Tree Sparrow"] },
+            { group: "Gathering & Wild", badge: "Gather", color: "var(--accent-mint)", order: 4, names: ["Tree Branch", "Eurasian Tree Sparrow"] },
             { group: "Mining", badge: "Mine", color: "#B8C0D0", order: 5, names: ["Stone", "Iron Ore", "Copper Ore", "Silver Ore", "Gold Ore"] },
             { group: "Pet Paradise", badge: "Pet Shop", color: "var(--accent-pet)", order: 6, names: ["Normal Egg", "Premium Egg"] },
             { group: "Mega Mart", badge: "Mart", color: "#6CD489", order: 7, names: ["Water", "Cheese", "Lettuce", "Onion", "Salt", "Turkey Meat"] },
             { group: "Furniture Shop", badge: "Shop", color: "#7AA8FF", order: 8, names: ["Glass Greenhouse Cube", "Bright Grass Cube", "Ivory Cube"] }
         ];
-
         for (const cat of fixedGroups) {
             if (cat.names.includes(matName)) return cat;
         }
-        return { group: "Event Materials", badge: "Event", color: "var(--accent)", order: 3.5 };
+        return { group: "Event Materials", badge: "Event", color: "var(--accent-gold)", order: 3.5 };
     }
 
-    function prefersReducedMotion() {
-        return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    }
+    /* =================================================================
+       UNDO TOAST & CONFETTI CELEBRATION
+       ================================================================= */
+    const toastWrap = document.getElementById("toastWrap");
+    const toastMsg = document.getElementById("toastMessage");
+    const toastUndoBtn = document.getElementById("toastUndoBtn");
 
-    // --- THEME ENGINE ---
-    function applyEventTheme(eventConfig) {
-        const t = eventConfig && eventConfig.theme;
-        if (!t) return;
-        const root = document.documentElement.style;
-        root.setProperty("--bg-base", t.bgBase);
-        root.setProperty("--bg-surface", t.bgSurface);
-        root.setProperty("--bg-surface-strong", t.bgSurfaceStrong);
-        root.setProperty("--accent", t.accent);
-        root.setProperty("--accent-soft", t.accentSoft);
-        root.setProperty("--accent-secondary", t.accentSecondary);
-        root.setProperty("--accent-secondary-soft", t.accentSecondarySoft);
-        root.setProperty("--accent-tertiary", t.accentTertiary);
-        root.setProperty("--accent-tertiary-soft", t.accentTertiarySoft);
-        root.setProperty("--accent-pet", t.accentPet);
-        root.setProperty("--accent-pet-soft", t.accentPetSoft);
-        root.setProperty("--glow-primary", t.glowPrimary);
-        root.setProperty("--glow-secondary", t.glowSecondary);
-        root.setProperty("--glow-tertiary", t.glowTertiary);
-    }
-
-    // --- PERSISTENCE ---
-    const KEY_QTY = `pt2_${activeEvent.id}_quantities`;
-    const KEY_DONE = `pt2_${activeEvent.id}_completed`;
-    const KEY_OWNED = `pt2_${activeEvent.id}_owned`;
-
-    function loadSavedState() {
-        try {
-            const q = localStorage.getItem(KEY_QTY);
-            if (q) quantities = JSON.parse(q) || {};
-            const c = localStorage.getItem(KEY_DONE);
-            if (c) completedCrafts = JSON.parse(c) || {};
-            const o = localStorage.getItem(KEY_OWNED);
-            if (o) ownedMaterials = JSON.parse(o) || {};
-        } catch (e) {
-            quantities = {};
-            completedCrafts = {};
-            ownedMaterials = {};
-        }
-    }
-
-    function saveState() {
-        try {
-            localStorage.setItem(KEY_QTY, JSON.stringify(quantities));
-            localStorage.setItem(KEY_DONE, JSON.stringify(completedCrafts));
-            localStorage.setItem(KEY_OWNED, JSON.stringify(ownedMaterials));
-        } catch (e) {}
-    }
-
-    // --- UNDO TOAST ---
     function showToast(message, undoFn) {
-        const container = document.getElementById("toastContainer");
-        const msgEl = document.getElementById("toastMessage");
-        const undoBtn = document.getElementById("toastUndoBtn");
-        if (!container || !msgEl || !undoBtn) return;
-
         if (toastTimer) clearTimeout(toastTimer);
         pendingUndoAction = undoFn || null;
-        msgEl.textContent = message;
-        undoBtn.style.display = undoFn ? "inline-block" : "none";
-        container.classList.add("visible");
-
+        toastMsg.textContent = message;
+        toastUndoBtn.style.display = undoFn ? "inline-flex" : "none";
+        toastWrap.classList.add("visible");
         toastTimer = setTimeout(() => {
-            container.classList.remove("visible");
+            toastWrap.classList.remove("visible");
             pendingUndoAction = null;
         }, 5200);
     }
 
-    window.triggerToastUndo = function () {
+    toastUndoBtn.addEventListener("click", () => {
         if (typeof pendingUndoAction === "function") {
             const fn = pendingUndoAction;
             pendingUndoAction = null;
             if (toastTimer) clearTimeout(toastTimer);
-            const container = document.getElementById("toastContainer");
-            if (container) container.classList.remove("visible");
+            toastWrap.classList.remove("visible");
             fn();
         }
-    };
+    });
 
-    // --- CONFETTI ---
     function launchConfetti() {
-        if (prefersReducedMotion()) return;
         const canvas = document.getElementById("confettiCanvas");
         if (!canvas) return;
         const ctx = canvas.getContext("2d");
         canvas.width = window.innerWidth;
         canvas.height = window.innerHeight;
-
-        const styles = getComputedStyle(document.documentElement);
-        const colors = [
-            styles.getPropertyValue("--accent").trim() || "#F5C451",
-            styles.getPropertyValue("--accent-secondary").trim() || "#E65064",
-            styles.getPropertyValue("--accent-tertiary").trim() || "#3EC99B",
-            styles.getPropertyValue("--accent-pet").trim() || "#F4B46C",
-            "#FFFFFF"
-        ];
-
-        const pieces = Array.from({ length: 120 }, () => ({
+        const colors = ["#F5C451", "#E65064", "#3EC99B", "#F4B46C", "#FFFFFF"];
+        const pieces = Array.from({ length: 110 }, () => ({
             x: Math.random() * canvas.width,
             y: Math.random() * canvas.height - canvas.height,
-            size: Math.random() * 8 + 4,
+            size: Math.random() * 7 + 4,
             color: colors[Math.floor(Math.random() * colors.length)],
             speedY: Math.random() * 3.2 + 2.2,
             speedX: Math.random() * 2.2 - 1.1,
             rotation: Math.random() * 360,
             rotSpeed: Math.random() * 10 - 5
         }));
-
         const start = Date.now();
-        let frameId;
-        function tick() {
+        function frame() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
             pieces.forEach(p => {
                 p.y += p.speedY;
@@ -274,1031 +225,1636 @@
                 ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
                 ctx.restore();
             });
-            if (Date.now() - start < 3200) {
-                frameId = requestAnimationFrame(tick);
-            } else {
-                ctx.clearRect(0, 0, canvas.width, canvas.height);
-                cancelAnimationFrame(frameId);
-            }
+            if (Date.now() - start < 3000) requestAnimationFrame(frame);
+            else ctx.clearRect(0, 0, canvas.width, canvas.height);
         }
-        tick();
+        frame();
     }
 
-    // --- HERO & LIVE COUNTDOWN ---
-    function updateHeroCountdown() {
-        const badgeEl = document.getElementById("heroBadge");
-        const badgeText = document.getElementById("heroBadgeText");
-        if (!badgeEl || !badgeText) return;
+    /* =================================================================
+       DUAL-EDGE "TAP PILL GLIDE" SPRING ENGINE
+       ================================================================= */
+    function createSlidingPill(railEl, indicatorEl, hoverEl) {
+        let initialized = false;
+        let curL = 0, curR = 0, velL = 0, velR = 0, targetL = 0, targetR = 0, startW = 0;
+        let movingRight = true, moveStart = 0, lastFrame = 0, rafId = null;
 
-        if (!activeEvent.endUtcISO) {
-            badgeText.textContent = activeEvent.statusLabel || "Seasonal Workshop";
-            badgeEl.classList.remove("ending-soon");
-            return;
+        const LEAD_K = 480, LEAD_D = 32, TRAIL_K = 220, TRAIL_D = 23, TRAIL_DELAY = 85;
+
+        function paint(l, r, scaleY = 1) {
+            const width = Math.max(24, r - l);
+            indicatorEl.style.width = `${width.toFixed(2)}px`;
+            indicatorEl.style.transform = `translate3d(${l.toFixed(2)}px, 0, 0) scaleY(${scaleY.toFixed(4)})`;
         }
 
+        function tick(now) {
+            const dt = Math.min(0.032, Math.max(0.001, (now - lastFrame) / 1000));
+            lastFrame = now;
+            const elapsed = now - moveStart;
+
+            const stepL = !movingRight || elapsed >= TRAIL_DELAY;
+            const stepR = movingRight || elapsed >= TRAIL_DELAY;
+
+            if (stepL) {
+                const k = movingRight ? TRAIL_K : LEAD_K;
+                const d = movingRight ? TRAIL_D : LEAD_D;
+                velL += ((targetL - curL) * k - velL * d) * dt;
+                curL += velL * dt;
+            }
+            if (stepR) {
+                const k = movingRight ? LEAD_K : TRAIL_K;
+                const d = movingRight ? LEAD_D : TRAIL_D;
+                velR += ((targetR - curR) * k - velR * d) * dt;
+                curR += velR * dt;
+            }
+
+            const safeR = Math.max(curL + 24, curR);
+            const restW = Math.max(startW, targetR - targetL);
+            const stretch = Math.max(0, (safeR - curL - restW) / 200);
+            const scaleY = Math.max(0.91, 1 - stretch * 0.095);
+            paint(curL, safeR, scaleY);
+
+            if (elapsed >= TRAIL_DELAY && Math.abs(targetL - curL) < 0.15 && Math.abs(targetR - curR) < 0.15 && Math.abs(velL) < 0.6 && Math.abs(velR) < 0.6) {
+                curL = targetL; curR = targetR; velL = 0; velR = 0;
+                paint(curL, curR, 1);
+                rafId = null;
+                return;
+            }
+            rafId = requestAnimationFrame(tick);
+        }
+
+        function positionTo(btn, animate = true) {
+            if (!btn || !railEl || !indicatorEl) return;
+            const nextL = btn.offsetLeft;
+            const nextR = nextL + btn.offsetWidth;
+
+            if (!animate || !initialized) {
+                if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+                curL = targetL = nextL; curR = targetR = nextR; velL = 0; velR = 0;
+                paint(curL, curR, 1);
+                initialized = true;
+                return;
+            }
+            if (Math.abs(nextL - targetL) < 0.5 && Math.abs(nextR - targetR) < 0.5) return;
+
+            movingRight = (nextL + nextR) >= (curL + curR);
+            startW = Math.max(24, curR - curL);
+            targetL = nextL; targetR = nextR;
+            moveStart = performance.now();
+            lastFrame = moveStart;
+
+            indicatorEl.classList.remove("is-gliding");
+            void indicatorEl.offsetWidth;
+            indicatorEl.classList.add("is-gliding");
+            if (!rafId) rafId = requestAnimationFrame(tick);
+        }
+
+        if (hoverEl) {
+            railEl.addEventListener("pointermove", (e) => {
+                const btn = e.target.closest("button");
+                if (!btn || !railEl.contains(btn)) return;
+                hoverEl.style.width = `${btn.offsetWidth}px`;
+                hoverEl.style.transform = `translate3d(${btn.offsetLeft}px, 0, 0)`;
+                hoverEl.style.opacity = btn.classList.contains("active") ? "0" : "1";
+            });
+            railEl.addEventListener("pointerleave", () => { hoverEl.style.opacity = "0"; });
+        }
+
+        new ResizeObserver(() => {
+            const activeBtn = railEl.querySelector("button.active");
+            if (activeBtn) positionTo(activeBtn, false);
+        }).observe(railEl);
+
+        return { positionTo };
+    }
+
+    const primaryRail = document.getElementById("primaryPillRail");
+    const primaryPill = createSlidingPill(
+        primaryRail,
+        document.getElementById("primaryActivePill"),
+        document.getElementById("primaryHoverPill")
+    );
+    const workshopRail = document.getElementById("workshopPillRail");
+    const workshopPill = createSlidingPill(
+        workshopRail,
+        document.getElementById("workshopActivePill"),
+        null
+    );
+
+    /* =================================================================
+       ACTIVE QUEUE COMPUTATIONS (Static Goal - Completed = Remaining)
+       Checking items off keeps Calculator goals intact while subtracting
+       completed crafts from remaining time & Materials Dock totals.
+       ================================================================= */
+    function computeActiveQueue() {
+        const totals = {};
+        const durations = [];
+        let remainingCount = 0;
+        let doneCount = 0;
+        let totalGoal = 0;
+
+        allItems.forEach(item => {
+            const goal = Math.max(0, state.quantities[item.id] || 0);
+            const done = Math.min(goal, Math.max(0, state.completed[item.id] || 0));
+            const rem = Math.max(0, goal - done);
+
+            totalGoal += goal;
+            doneCount += done;
+            remainingCount += rem;
+
+            if (rem > 0) {
+                if (item.mats) {
+                    Object.entries(item.mats).forEach(([mat, count]) => {
+                        totals[mat] = (totals[mat] || 0) + count * rem;
+                    });
+                }
+                for (let i = 0; i < rem; i++) durations.push(item.timeMinutes || 0);
+            }
+        });
+
+        durations.sort((a, b) => b - a);
+        const slots = new Array(CRAFT_SLOTS).fill(0);
+        durations.forEach(d => {
+            let minIdx = 0;
+            for (let i = 1; i < CRAFT_SLOTS; i++) {
+                if (slots[i] < slots[minIdx]) minIdx = i;
+            }
+            slots[minIdx] += d;
+        });
+
+        return {
+            totals,
+            parallelMins: Math.max(...slots, 0),
+            remainingCount,
+            doneCount,
+            totalGoal
+        };
+    }
+
+    function updateCountdown() {
+        const pill = document.getElementById("eventCountdownPill");
+        const txt = document.getElementById("eventCountdown");
+        if (!activeEvent.endUtcISO) {
+            txt.textContent = activeEvent.statusLabel || "Seasonal Workshop";
+            return;
+        }
         const endDate = new Date(activeEvent.endUtcISO);
         const diffMs = endDate.getTime() - Date.now();
-        badgeEl.title = `Ends ${endDate.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} (local time)`;
-
+        pill.title = `Ends ${endDate.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })} (local time)`;
         if (diffMs <= 0) {
-            badgeText.textContent = "Event Ended";
-            badgeEl.classList.add("ending-soon");
+            txt.textContent = "Event Ended";
+            pill.classList.add("ending-soon");
             return;
         }
-
         const days = Math.floor(diffMs / 86400000);
         const hrs = Math.floor((diffMs % 86400000) / 3600000);
         const mins = Math.floor((diffMs % 3600000) / 60000);
-        badgeText.textContent = days > 0 ? `${days}d ${hrs}h ${mins}m left` : `${hrs}h ${mins}m left`;
-        badgeEl.classList.toggle("ending-soon", days < 2);
+        txt.textContent = days > 0 ? `${days}d ${hrs}h ${mins}m left` : `${hrs}h ${mins}m left`;
+        pill.classList.toggle("ending-soon", days < 2);
     }
 
-    function renderHero() {
-        const bgImg = document.getElementById("heroBgImg");
-        const titleEl = document.getElementById("heroTitle");
-        const subtitleEl = document.getElementById("heroSubtitle");
-        const patchLink = document.getElementById("heroPatchLink");
+    /* =================================================================
+       RENDER: FLOATING BOTTOM MATERIALS DOCK (GROUPED + OWNED STOCK)
+       ================================================================= */
+    function renderDockAndBadge() {
+        const q = computeActiveQueue();
 
-        if (bgImg && activeEvent.heroImage) {
-            bgImg.src = activeEvent.heroImage;
-            bgImg.alt = `${activeEvent.name} Key Art`;
-            bgImg.style.objectPosition = activeEvent.heroPosition || "center 25%";
-        }
-        if (titleEl) titleEl.textContent = activeEvent.name;
-        if (subtitleEl) subtitleEl.textContent = activeEvent.tagline;
-        if (patchLink && activeEvent.patchNotesUrl) {
-            patchLink.href = activeEvent.patchNotesUrl;
-            patchLink.style.display = "inline-flex";
-        }
-        updateHeroCountdown();
-    }
+        const badge = document.getElementById("navChecklistCount");
+        badge.textContent = String(q.remainingCount);
+        badge.style.display = q.remainingCount > 0 ? "inline-flex" : "none";
 
-    function renderHeroProgress() {
-        const slot = document.getElementById("heroProgressSlot");
-        if (!slot) return;
+        const remEventMins = getEventRemainingMinutes();
+        const exceedsEvent = remEventMins !== null && remEventMins > 0 && q.parallelMins > remEventMins;
 
-        if (currentTab !== "checklistTab") {
-            slot.innerHTML = "";
-            return;
-        }
+        const dockEl = document.getElementById("materialsDock");
+        const timeStat = document.getElementById("dockTimeStat");
+        dockEl.classList.toggle("time-warning", exceedsEvent);
+        timeStat.classList.toggle("warn", exceedsEvent);
+        document.getElementById("dockParallelTime").textContent = fmtDuration(q.parallelMins);
+        document.getElementById("dockRemainingCount").textContent = `${q.remainingCount} ${q.remainingCount === 1 ? "Item" : "Items"}`;
 
-        let remaining = 0;
-        let done = 0;
-        getAllActiveCraftables().forEach(item => {
-            remaining += quantities[item.id] || 0;
-            done += completedCrafts[item.id] || 0;
-        });
-
-        const total = remaining + done;
-        if (total === 0) {
-            slot.innerHTML = "";
-            return;
-        }
-
-        const pct = Math.round((done / total) * 100);
-        const complete = pct === 100;
-
-        if (complete && !hasCelebratedCompletion) {
-            hasCelebratedCompletion = true;
-            launchConfetti();
-        } else if (!complete) {
-            hasCelebratedCompletion = false;
-        }
-
-        slot.innerHTML = `
-            <div class="hero-progress-card ${complete ? "goal-completed" : ""}">
-                <div class="progress-header">
-                    <span>🏆 Project Progress</span>
-                    <span>${complete ? "🎉 100% Complete!" : `${pct}% (${done}/${total} Crafted)`}</span>
-                </div>
-                <div class="progress-track">
-                    <div class="progress-fill" style="width: ${pct}%"></div>
-                </div>
-            </div>
-        `;
-    }
-
-    // --- QUICK ACTIONS & SORTING ---
-    window.addOneOfEach = function () {
-        const list = currentCategory === "furniture" ? activeData.items : activeData.pets;
-        if (!list.length) return;
-        const snapshot = { ...quantities };
-        list.forEach(item => {
-            quantities[item.id] = (quantities[item.id] || 0) + 1;
-        });
-        syncAllViews(true);
-        const label = currentCategory === "furniture" ? activeEvent.workshopTitle : activeEvent.petWorkshopTitle;
-        showToast(`Added +1 of each in ${label} (${list.length} items)`, () => {
-            quantities = snapshot;
-            syncAllViews(false);
-        });
-    };
-
-    window.toggleSelectedFilter = function () {
-        selectedOnlyFilter = !selectedOnlyFilter;
-        const btn = document.getElementById("filterSelectedBtn");
-        if (btn) {
-            btn.classList.toggle("active-filter", selectedOnlyFilter);
-            btn.setAttribute("aria-pressed", String(selectedOnlyFilter));
-        }
-        renderCalculatorGrid();
-    };
-
-    window.setSortOrder = function (val) {
-        currentSort = val || "default";
-        renderCalculatorGrid();
-    };
-
-    function sortItemList(list) {
-        const copy = [...list];
-        const currKey = activeEvent.eventCurrency;
-        if (currentSort === "shortest") {
-            return copy.sort((a, b) => (a.timeMinutes || 0) - (b.timeMinutes || 0));
-        }
-        if (currentSort === "longest") {
-            return copy.sort((a, b) => (b.timeMinutes || 0) - (a.timeMinutes || 0));
-        }
-        if (currentSort === "currency") {
-            return copy.sort((a, b) => ((b.mats && b.mats[currKey]) || 0) - ((a.mats && a.mats[currKey]) || 0));
-        }
-        return copy;
-    }
-
-    // --- CALCULATOR GRID ---
-    function buildMaterialChipsHtml(mats) {
-        if (!mats) return "";
-        return Object.entries(mats).map(([matName, qty]) => {
-            const meta = materialMetaMap.get(matName);
-            const iconHtml = meta && meta.image
-                ? `<img src="${escapeHtml(meta.image)}" alt="${escapeHtml(matName)}" class="mat-chip-icon" loading="lazy">`
-                : "";
-            return `
-                <span class="mat-chip" title="${qty.toLocaleString()} ${escapeHtml(matName)}">
-                    ${iconHtml}
-                    <span class="mat-chip-qty">${qty.toLocaleString()}</span>
-                    <span class="mat-chip-name">${escapeHtml(matName)}</span>
-                </span>
-            `;
-        }).join("");
-    }
-
-    function renderCalculatorGrid() {
-        const grid = document.getElementById("calculatorGrid");
-        if (!grid) return;
-
-        const baseList = currentCategory === "furniture" ? activeData.items : activeData.pets;
-        let list = sortItemList(baseList);
-        if (selectedOnlyFilter) {
-            list = list.filter(item => (quantities[item.id] || 0) > 0);
-        }
-
-        if (!list.length) {
-            grid.innerHTML = selectedOnlyFilter
-                ? `<div class="empty-state">No queued items in this workshop yet. Tap <strong>Selected Only</strong> again to view all items.</div>`
-                : `<div class="empty-state">No craftable items loaded for this category yet.</div>`;
-            return;
-        }
-
-        grid.innerHTML = list.map(item => {
-            const qty = quantities[item.id] || 0;
-            const classes = ["item-card"];
-            if (currentCategory === "pets" || item.type === "pet") classes.push("pet-card");
-            if (qty > 0) classes.push("has-qty");
-
-            return `
-                <div class="${classes.join(" ")}">
-                    <div
-                        class="card-clickable"
-                        role="button"
-                        tabindex="0"
-                        aria-label="Inspect ${escapeHtml(item.name)} details"
-                        onclick="openItemModalById('${escapeJsAttr(item.id)}')"
-                        onkeydown="handleCardKey(event, () => openItemModalById('${escapeJsAttr(item.id)}'))"
-                    >
-                        <div class="sprite-stage">
-                            <div class="stage-top-bar">
-                                <span class="stage-time-chip">⏱ ${escapeHtml(formatTime(item.timeMinutes))}</span>
-                                <span class="stage-info-hint" aria-hidden="true">i</span>
-                            </div>
-                            <div class="stage-art">
-                                ${item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" class="sprite-img" loading="lazy">` : ""}
-                            </div>
-                        </div>
-                        <div class="item-title">${escapeHtml(item.name)}</div>
-                        <div class="card-mats-row">${buildMaterialChipsHtml(item.mats)}</div>
-                    </div>
-                    <div class="qty-stepper">
-                        <button type="button" class="step-btn" aria-label="Decrease ${escapeHtml(item.name)}" onclick="updateQty('${escapeJsAttr(item.id)}', -1)">−</button>
-                        <input
-                            type="number"
-                            min="0"
-                            class="qty-input"
-                            aria-label="Quantity for ${escapeHtml(item.name)}"
-                            value="${qty}"
-                            onchange="setQty('${escapeJsAttr(item.id)}', this.value)"
-                            onfocus="this.select()"
-                        >
-                        <button type="button" class="step-btn plus" aria-label="Increase ${escapeHtml(item.name)}" onclick="updateQty('${escapeJsAttr(item.id)}', 1)">+</button>
-                    </div>
-                </div>
-            `;
-        }).join("");
-    }
-
-    window.handleCardKey = function (ev, callback) {
-        if (ev.key === "Enter" || ev.key === " ") {
-            ev.preventDefault();
-            callback();
-        }
-    };
-
-    // --- GROUPED CHECKLIST TAB ---
-    function renderChecklist() {
-        const container = document.getElementById("checklistContainer");
-        if (!container) return;
-
-        const all = getAllActiveCraftables();
-        const hasAny = all.some(item => (quantities[item.id] || 0) > 0 || (completedCrafts[item.id] || 0) > 0);
-        if (!hasAny) {
-            container.innerHTML = `
-                <div class="empty-state">
-                    No active crafting queue yet.<br>
-                    Add items on the <strong>Calculator</strong> tab (or tap <strong>+1 All</strong>) to track your crafts here!
-                </div>
-            `;
-            return;
-        }
-
-        let html = "";
-
-        const buildGroupedSection = (list, heading, colorVar, isPet) => {
-            const activeItems = list.filter(item => (quantities[item.id] || 0) > 0);
-            if (!activeItems.length) return;
-
-            const remainingTotal = activeItems.reduce((sum, i) => sum + (quantities[i.id] || 0), 0);
-            const cards = activeItems.map(item => {
-                const rem = quantities[item.id] || 0;
-                const done = completedCrafts[item.id] || 0;
-                const goal = rem + done;
-                const pct = goal > 0 ? Math.round((done / goal) * 100) : 0;
-
-                return `
-                    <div class="check-group-card">
-                        <div class="check-group-top">
-                            ${item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" class="check-thumb ${isPet ? "pet-thumb" : ""}" onclick="openItemModalById('${escapeJsAttr(item.id)}')" title="Inspect item">` : ""}
-                            <div class="check-body">
-                                <div class="check-name">${escapeHtml(item.name)}</div>
-                                <div class="check-meta-row">
-                                    <span>⏱ ${escapeHtml(formatTime(item.timeMinutes))} each</span>
-                                    <span style="color: var(--accent);">${done} / ${goal} crafted (${rem} left)</span>
-                                </div>
-                                <div class="mini-progress-track">
-                                    <div class="mini-progress-fill" style="width: ${pct}%;"></div>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="check-actions">
-                            <button type="button" class="craft-one-btn" onclick="completeCraft('${escapeJsAttr(item.id)}')">✓ Craft 1</button>
-                            ${done > 0 ? `<button type="button" class="undo-one-btn" onclick="undoCraft('${escapeJsAttr(item.id)}')">Undo</button>` : ""}
-                        </div>
-                    </div>
-                `;
-            }).join("");
-
-            html += `
-                <div class="checklist-section">
-                    <button type="button" class="checklist-header" style="color: ${colorVar};" onclick="this.parentElement.classList.toggle('collapsed')">
-                        <span>${heading} (${remainingTotal} remaining)</span>
-                    </button>
-                    <div class="checklist-grid">${cards}</div>
-                </div>
-            `;
-        };
-
-        buildGroupedSection(activeData.items, `🔨 ${activeEvent.workshopTitle}`, "var(--accent)", false);
-        buildGroupedSection(activeData.pets, `🐾 ${activeEvent.petWorkshopTitle}`, "var(--accent-pet)", true);
-
-        // Completed section: items with 0 remaining and >0 completed
-        const fullyDone = all.filter(item => (quantities[item.id] || 0) === 0 && (completedCrafts[item.id] || 0) > 0);
-        if (fullyDone.length) {
-            const doneTotal = fullyDone.reduce((sum, i) => sum + (completedCrafts[i.id] || 0), 0);
-            const doneCards = fullyDone.map(item => {
-                const count = completedCrafts[item.id] || 0;
-                const isPet = activeData.pets.some(p => p.id === item.id);
-                return `
-                    <div class="check-group-card is-done">
-                        <div class="check-group-top">
-                            ${item.image ? `<img src="${escapeHtml(item.image)}" alt="${escapeHtml(item.name)}" class="check-thumb ${isPet ? "pet-thumb" : ""}" onclick="openItemModalById('${escapeJsAttr(item.id)}')">` : ""}
-                            <div class="check-body">
-                                <div class="check-name">${escapeHtml(item.name)}</div>
-                                <div class="check-meta-row">
-                                    <span style="color: var(--accent-tertiary);">✓ ${count} crafted</span>
-                                    <span>${escapeHtml(formatTime((item.timeMinutes || 0) * count))} total</span>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="check-actions">
-                            <button type="button" class="undo-one-btn" style="flex:1;" onclick="undoCraft('${escapeJsAttr(item.id)}')">↩ Undo 1</button>
-                        </div>
-                    </div>
-                `;
-            }).join("");
-
-            html += `
-                <div class="checklist-section">
-                    <button type="button" class="checklist-header" style="color: var(--accent-tertiary);" onclick="this.parentElement.classList.toggle('collapsed')">
-                        <span>🎉 Completed (${doneTotal})</span>
-                    </button>
-                    <div class="checklist-grid">${doneCards}</div>
-                </div>
-            `;
-        }
-
-        container.innerHTML = html;
-    }
-
-    // --- LIFETIME STATS TAB ---
-    function renderStats() {
-        const kpiEl = document.getElementById("statsKpiStrip");
-        const gridEl = document.getElementById("statsGrid");
-        if (!kpiEl || !gridEl) return;
-
-        const all = getAllActiveCraftables();
-        let totalItems = 0;
-        let totalFurniture = 0;
-        let totalPets = 0;
-        let totalTime = 0;
-        const craftsList = [];
-        const crittersConsumed = {};
-        const matsConsumed = {};
-
-        all.forEach(item => {
-            const count = completedCrafts[item.id] || 0;
-            if (count <= 0) return;
-            totalItems += count;
-            totalTime += (item.timeMinutes || 0) * count;
-            const isPet = activeData.pets.some(p => p.id === item.id);
-            if (isPet) totalPets += count;
-            else totalFurniture += count;
-
-            craftsList.push({ name: item.name, count, image: item.image });
-
-            if (item.mats) {
-                Object.entries(item.mats).forEach(([mat, qty]) => {
-                    const sum = qty * count;
-                    if (Array.isArray(activeEvent.critters) && activeEvent.critters.includes(mat)) {
-                        crittersConsumed[mat] = (crittersConsumed[mat] || 0) + sum;
-                    } else {
-                        matsConsumed[mat] = (matsConsumed[mat] || 0) + sum;
-                    }
-                });
-            }
-        });
-
-        const totalCritters = Object.values(crittersConsumed).reduce((a, b) => a + b, 0);
-        const totalMats = Object.values(matsConsumed).reduce((a, b) => a + b, 0);
-
-        kpiEl.innerHTML = `
-            <div class="kpi-card"><div class="kpi-label">Items Crafted</div><div class="kpi-value">${totalItems.toLocaleString()}</div></div>
-            <div class="kpi-card"><div class="kpi-label">Total Craft Time</div><div class="kpi-value">${escapeHtml(formatTime(totalTime))}</div></div>
-            <div class="kpi-card"><div class="kpi-label">Critters Used</div><div class="kpi-value">${totalCritters.toLocaleString()}</div></div>
-            <div class="kpi-card"><div class="kpi-label">Materials Used</div><div class="kpi-value">${totalMats.toLocaleString()}</div></div>
-        `;
-
-        craftsList.sort((a, b) => b.count - a.count);
-        const sortedCritters = Object.entries(crittersConsumed)
-            .map(([name, count]) => ({ name, count, image: (materialMetaMap.get(name) || {}).image }))
-            .sort((a, b) => b.count - a.count);
-        const sortedMats = Object.entries(matsConsumed)
-            .map(([name, count]) => ({ name, count, image: (materialMetaMap.get(name) || {}).image }))
-            .sort((a, b) => b.count - a.count);
-
-        const buildStatCard = (title, rows, emptyText) => {
-            const body = rows.length
-                ? rows.map(r => `
-                    <div class="stat-row">
-                        <span class="stat-name-wrap">
-                            ${r.image ? `<img src="${escapeHtml(r.image)}" alt="${escapeHtml(r.name)}" class="stat-mini-icon" loading="lazy">` : ""}
-                            <span class="stat-label">${escapeHtml(r.name)}</span>
-                        </span>
-                        <span class="stat-val">${r.count.toLocaleString()}</span>
-                    </div>
-                `).join("")
-                : `<div class="stat-row"><span class="stat-label">${emptyText}</span></div>`;
-            return `<div class="stats-card"><div class="stats-card-title">${title}</div>${body}</div>`;
-        };
-
-        const overviewCard = `
-            <div class="stats-card">
-                <div class="stats-card-title">🔨 Workshop Overview</div>
-                <div class="stat-row"><span class="stat-label">Furniture Crafted</span><span class="stat-val">${totalFurniture.toLocaleString()}</span></div>
-                <div class="stat-row"><span class="stat-label">Pets & Supplements</span><span class="stat-val">${totalPets.toLocaleString()}</span></div>
-                <div class="stat-row"><span class="stat-label">Single-Slot Hours</span><span class="stat-val">${escapeHtml(formatTime(totalTime))}</span></div>
-                <div class="stat-row"><span class="stat-label">Active Event</span><span class="stat-val">${escapeHtml(activeEvent.name)}</span></div>
-            </div>
-        `;
-
-        gridEl.innerHTML =
-            overviewCard +
-            buildStatCard("🎨 Crafts Breakdown", craftsList, "Complete items in your Checklist to track stats.") +
-            buildStatCard("🦋 Critters Caught", sortedCritters, "No critters consumed yet.") +
-            buildStatCard("📦 Resources Consumed", sortedMats, "No materials consumed yet.");
-    }
-
-    // --- MATERIALS & LORE TAB (MATERIALS FIRST!) ---
-    const catalogLookup = new Map();
-
-    function renderMaterialsAndLore() {
-        const el = document.getElementById("materialsLoreGrid");
-        if (!el) return;
-
-        // Collect Core Materials actually used in this event's recipes
-        const usedNames = new Set();
-        getAllActiveCraftables().forEach(item => {
-            if (item.mats) Object.keys(item.mats).forEach(m => usedNames.add(m));
-        });
-        const eventGlossaryNames = new Set(activeData.glossary.map(g => g.name));
-        const usedCore = (typeof coreGlossary !== "undefined" ? coreGlossary : []).filter(
-            c => usedNames.has(c.name) && !eventGlossaryNames.has(c.name)
-        );
-
-        const sections = [
-            { key: "ev_mats", title: "📌 Event Currency, Critters & Relics", color: "var(--accent)", list: activeData.glossary },
-            { key: "core_used", title: "⭐ Core Materials Used in This Event", color: "var(--accent-tertiary)", list: usedCore },
-            { key: "ev_furn", title: `🔨 ${activeEvent.workshopTitle} Lore`, color: "var(--accent)", list: activeData.items },
-            { key: "ev_pets", title: `🐾 ${activeEvent.petWorkshopTitle} Lore`, color: "var(--accent-pet)", list: activeData.pets }
-        ];
-
-        catalogLookup.clear();
-        let html = "";
-        sections.forEach(sec => {
-            if (!sec.list || !sec.list.length) return;
-            html += `<h2 class="catalog-section-heading" style="color: ${sec.color};">${sec.title} (${sec.list.length})</h2>`;
-            sec.list.forEach((entry, idx) => {
-                const payloadKey = `matlore_${sec.key}_${idx}`;
-                catalogLookup.set(payloadKey, { entry, isCraftable: Boolean(entry.mats) });
-                html += `
-                    <div
-                        class="catalog-card"
-                        role="button"
-                        tabindex="0"
-                        aria-label="Inspect ${escapeHtml(entry.name)}"
-                        onclick="openCatalogModal('${payloadKey}')"
-                        onkeydown="handleCardKey(event, () => openCatalogModal('${payloadKey}'))"
-                    >
-                        <div class="sprite-stage">
-                            <div class="stage-top-bar">
-                                ${entry.timeMinutes ? `<span class="stage-time-chip">⏱ ${escapeHtml(formatTime(entry.timeMinutes))}</span>` : "<span></span>"}
-                                <span class="stage-info-hint" aria-hidden="true">i</span>
-                            </div>
-                            <div class="stage-art">
-                                ${entry.image ? `<img src="${escapeHtml(entry.image)}" alt="${escapeHtml(entry.name)}" class="sprite-img" loading="lazy">` : ""}
-                            </div>
-                        </div>
-                        <div class="item-title">${escapeHtml(entry.name)}</div>
-                        ${entry.lore ? `<p class="catalog-lore">"${escapeHtml(entry.lore)}"</p>` : ""}
-                        ${entry.mats ? `<div class="card-mats-row">${buildMaterialChipsHtml(entry.mats)}</div>` : ""}
-                        ${entry.source ? `<span class="source-pill">📍 ${escapeHtml(entry.source)}</span>` : ""}
-                    </div>
-                `;
-            });
-        });
-
-        el.innerHTML = html || `<div class="empty-state">No materials or lore entries loaded.</div>`;
-    }
-
-    // --- FLOATING BOTTOM SHEET (GLANCEABLE CURRENCY + ETA + OWNED TRACKING) ---
-    function pulseDockPill() {
-        if (prefersReducedMotion()) return;
-        const pill = document.getElementById("sheetToggleLabel");
-        if (!pill) return;
-        pill.classList.remove("pulse");
-        void pill.offsetWidth;
-        pill.classList.add("pulse");
-        setTimeout(() => pill.classList.remove("pulse"), 360);
-    }
-
-    function renderBottomSheet(shouldPulse) {
-        const { totals: matTotals, durations, activeCount } = computeActiveMaterialTotals();
-
-        // Update nav badge
-        const badge = document.getElementById("checklistNavBadge");
-        if (badge) {
-            badge.textContent = String(activeCount);
-            badge.style.display = activeCount > 0 ? "inline-block" : "none";
-        }
-
-        const parallelMins = calculateParallelTime(durations, CRAFT_SLOTS);
-        const remainingEventMins = getEventRemainingMinutes();
-        const exceedsEvent = remainingEventMins !== null && remainingEventMins > 0 && parallelMins > remainingEventMins;
-
-        const sheetEl = document.getElementById("bottomSheet");
-        const timeEl = document.getElementById("dockTime");
-        const countEl = document.getElementById("dockItems");
+        // Glanceable Event Currency Pill (subtracts owned!)
         const currEl = document.getElementById("dockCurrencyPill");
-
-        if (sheetEl) sheetEl.classList.toggle("time-warning", exceedsEvent);
-        if (timeEl) {
-            timeEl.textContent = exceedsEvent ? `⚠️ ${formatTime(parallelMins)}` : `⏱ ${formatTime(parallelMins)}`;
-            timeEl.classList.toggle("warn", exceedsEvent);
-        }
-        if (countEl) countEl.textContent = `${activeCount} ${activeCount === 1 ? "Item" : "Items"}`;
-
-        // Glanceable Event Currency Pill right in collapsed dock bar
-        if (currEl) {
-            const currName = activeEvent.eventCurrency;
-            const totalCurrNeeded = matTotals[currName] || 0;
-            if (totalCurrNeeded > 0) {
-                const ownedCurr = ownedMaterials[currName] || 0;
-                const remCurr = Math.max(0, totalCurrNeeded - ownedCurr);
-                const meta = materialMetaMap.get(currName);
-                const icon = meta && meta.image
-                    ? `<img src="${escapeHtml(meta.image)}" alt="${escapeHtml(currName)}" class="metric-currency-icon">`
-                    : "";
-                currEl.innerHTML = `${icon}<span>${remCurr === 0 ? "✓ 0" : remCurr.toLocaleString()}</span>`;
-                currEl.title = `${currName}: ${remCurr.toLocaleString()} remaining (Need ${totalCurrNeeded.toLocaleString()}, Have ${ownedCurr.toLocaleString()})`;
-                currEl.style.display = "inline-flex";
-            } else {
-                currEl.style.display = "none";
-            }
+        const currName = activeEvent.eventCurrency;
+        const totalCurr = q.totals[currName] || 0;
+        if (totalCurr > 0) {
+            const ownedCurr = state.owned[currName] || 0;
+            const remCurr = Math.max(0, totalCurr - ownedCurr);
+            const meta = glossaryMap.get(currName);
+            currEl.classList.toggle("is-ready", remCurr === 0);
+            currEl.innerHTML = `${meta && meta.image ? `<img src="${esc(meta.image)}" alt="">` : ""}<span>${remCurr === 0 ? "✓ 0" : remCurr.toLocaleString()}</span>`;
+            currEl.title = `${currName}: ${remCurr.toLocaleString()} remaining (Need ${totalCurr.toLocaleString()}, Have ${ownedCurr.toLocaleString()})`;
+            currEl.style.display = "inline-flex";
+        } else {
+            currEl.style.display = "none";
         }
 
-        if (shouldPulse) pulseDockPill();
-
-        const container = document.getElementById("sheetMaterialsContainer");
-        if (!container) return;
-
-        const entries = Object.entries(matTotals)
+        // Grouped Material Tiles inside expandable drawer
+        const entries = Object.entries(q.totals)
             .filter(([, count]) => count > 0)
             .map(([name, totalNeeded]) => {
-                const owned = ownedMaterials[name] || 0;
+                const owned = state.owned[name] || 0;
                 const remaining = Math.max(0, totalNeeded - owned);
                 return {
-                    name,
-                    totalNeeded,
-                    owned,
-                    remaining,
+                    name, totalNeeded, owned, remaining,
                     ready: remaining === 0,
-                    meta: materialMetaMap.get(name) || null,
-                    cat: getMaterialCategory(name, activeEvent)
+                    meta: glossaryMap.get(name) || null,
+                    cat: getMaterialCategory(name)
                 };
             })
             .sort((a, b) => a.cat.order - b.cat.order || b.remaining - a.remaining || b.totalNeeded - a.totalNeeded);
 
+        const inner = document.getElementById("dockMaterialsInner");
         if (!entries.length) {
-            container.innerHTML = `<div class="empty-state" style="padding: 22px;">Select items on the Calculator to see required materials here.</div>`;
+            inner.innerHTML = `<div style="color:var(--text-muted); font-size:0.86rem; padding:6px 0;">Select items on Calculator to see required materials and track what you already own.</div>`;
+        } else {
+            const hasAnyOwned = Object.values(state.owned).some(v => v > 0);
+            let html = `
+                <div class="dock-meta-bar">
+                    ${exceedsEvent
+                        ? `<span class="dock-warn-text">Queue (${esc(fmtDuration(q.parallelMins))}) exceeds remaining event time</span>`
+                        : `<span>Tap any material to enter what you already own</span>`
+                    }
+                    ${hasAnyOwned ? `<button type="button" class="dock-clear-owned" id="clearOwnedBtn">Clear Owned</button>` : ""}
+                </div>
+            `;
+
+            const grouped = new Map();
+            entries.forEach(item => {
+                if (!grouped.has(item.cat.group)) grouped.set(item.cat.group, []);
+                grouped.get(item.cat.group).push(item);
+            });
+
+            grouped.forEach((groupItems, groupName) => {
+                const isSingle = groupItems.length === 1;
+                html += `
+                    <div class="dock-group">
+                        <div class="dock-group-label">${esc(groupName)}</div>
+                        <div class="dock-mat-grid">
+                            ${groupItems.map(m => `
+                                <div class="dock-mat-card ${m.ready ? "is-ready" : ""} ${isSingle ? "full-row" : ""}" data-open-material="${esc(m.name)}" role="button" tabindex="0">
+                                    <div class="dock-mat-left">
+                                        ${m.meta && m.meta.image ? `<img src="${esc(m.meta.image)}" alt="" loading="lazy">` : ""}
+                                        <div style="min-width:0;">
+                                            <div class="dock-mat-name" title="${esc(m.name)}">${esc(m.name)}</div>
+                                            <div class="dock-mat-sub tabular" style="color:${m.owned > 0 ? "var(--text-muted)" : m.cat.color};">
+                                                ${m.owned > 0 ? `Have ${m.owned.toLocaleString()} / ${m.totalNeeded.toLocaleString()}` : esc(m.cat.badge)}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <span class="dock-mat-qty tabular">${m.ready ? "✓ Ready" : m.remaining.toLocaleString()}</span>
+                                </div>
+                            `).join("")}
+                        </div>
+                    </div>
+                `;
+            });
+
+            inner.innerHTML = html;
+        }
+
+        requestAnimationFrame(() => {
+            const activeBtn = primaryRail.querySelector(".pill-nav-btn.active");
+            if (activeBtn) primaryPill.positionTo(activeBtn, false);
+        });
+    }
+
+    /* =================================================================
+       RENDER: CALCULATOR TAB
+       ================================================================= */
+    function renderCalculator() {
+        document.getElementById("furnitureCountBadge").textContent = dataset.items.length;
+        document.getElementById("petsCountBadge").textContent = dataset.pets.length;
+
+        let list = state.category === "furniture" ? [...dataset.items] : [...dataset.pets];
+        const qText = state.search.trim().toLowerCase();
+
+        if (qText) {
+            list = list.filter(it =>
+                it.name.toLowerCase().includes(qText) ||
+                Object.keys(it.mats || {}).some(m => m.toLowerCase().includes(qText))
+            );
+        }
+        if (state.selectedOnly) {
+            list = list.filter(it => (state.quantities[it.id] || 0) > 0);
+        }
+        if (state.sort === "longest") list.sort((a, b) => (b.timeMinutes || 0) - (a.timeMinutes || 0));
+        if (state.sort === "shortest") list.sort((a, b) => (a.timeMinutes || 0) - (b.timeMinutes || 0));
+        if (state.sort === "keys") {
+            list.sort((a, b) => ((b.mats && b.mats[activeEvent.eventCurrency]) || 0) - ((a.mats && a.mats[activeEvent.eventCurrency]) || 0));
+        }
+
+        const grid = document.getElementById("calculatorGrid");
+        if (!list.length) {
+            grid.innerHTML = `<div class="section-card" style="grid-column:1/-1; text-align:center; color:var(--text-muted);">${state.selectedOnly ? "No queued items in this workshop yet. Toggle Selected Only off to browse all crafts." : "No matching crafts found."}</div>`;
             return;
         }
 
-        const hasAnyOwned = Object.values(ownedMaterials).some(v => v > 0);
-        let html = `
-            <div class="sheet-meta-bar">
-                ${exceedsEvent
-                    ? `<span class="sheet-eta-warn">⚠️ Queue (${escapeHtml(formatTime(parallelMins))}) exceeds remaining event time!</span>`
-                    : `<span class="sheet-owned-hint">Tap any material to track what you own</span>`
-                }
-                ${hasAnyOwned ? `<button type="button" class="sheet-clear-owned-btn" onclick="clearOwnedMaterials()">Clear Owned</button>` : ""}
-            </div>
-        `;
+        grid.innerHTML = list.map(item => {
+            const goal = state.quantities[item.id] || 0;
+            const done = Math.min(goal, state.completed[item.id] || 0);
+            const allDone = goal > 0 && done >= goal;
+            const keys = (item.mats && item.mats[activeEvent.eventCurrency]) || 0;
+            const otherMats = Object.entries(item.mats || {}).filter(([m]) => m !== activeEvent.eventCurrency);
 
-        const grouped = new Map();
-        entries.forEach(item => {
-            if (!grouped.has(item.cat.group)) grouped.set(item.cat.group, []);
-            grouped.get(item.cat.group).push(item);
-        });
+            return `
+                <article class="craft-card ${goal > 0 ? "has-qty" : ""} ${allDone ? "is-all-crafted" : ""} ${item.type === "pet" ? "is-pet" : ""}" data-id="${esc(item.id)}">
+                    <div class="craft-card-top" data-inspect-item="${esc(item.id)}">
+                        <div class="sprite-pedestal">
+                            <img src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy">
+                        </div>
+                        <div class="craft-meta">
+                            <h3 class="craft-name">${esc(item.name)}</h3>
+                            <div class="craft-badges">
+                                <span class="meta-tag tabular">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>
+                                    ${esc(fmtDuration(item.timeMinutes))}
+                                </span>
+                                <span class="meta-tag key-tag tabular">${keys.toLocaleString()} Keys</span>
+                            </div>
+                        </div>
+                    </div>
 
-        grouped.forEach((groupItems, groupName) => {
-            const isSingle = groupItems.length === 1;
-            html += `
-                <div class="sheet-group">
-                    <div class="sheet-group-label">${escapeHtml(groupName)}</div>
-                    <div class="materials-grid">
-                        ${groupItems.map(m => {
-                            const iconHtml = m.meta && m.meta.image
-                                ? `<img src="${escapeHtml(m.meta.image)}" alt="${escapeHtml(m.name)}" class="mat-tile-icon" loading="lazy">`
-                                : `<span>📦</span>`;
-                            const subLine = m.owned > 0
-                                ? `Have ${m.owned.toLocaleString()} / ${m.totalNeeded.toLocaleString()}`
-                                : m.cat.badge;
-                            const subColor = m.owned > 0 ? "var(--text-muted)" : m.cat.color;
-
+                    <div class="mat-preview-row">
+                        ${otherMats.map(([mName, mAmt]) => {
+                            const g = glossaryMap.get(mName);
                             return `
-                                <div
-                                    class="mat-tile ${m.ready ? "is-ready" : ""} ${isSingle ? "full-row" : ""}"
-                                    role="button"
-                                    tabindex="0"
-                                    aria-label="${escapeHtml(m.name)}: ${m.remaining} remaining"
-                                    onclick="openMaterialModal('${escapeJsAttr(m.name)}')"
-                                    onkeydown="handleCardKey(event, () => openMaterialModal('${escapeJsAttr(m.name)}'))"
-                                >
-                                    <div class="mat-tile-left">
-                                        <div class="mat-tile-icon-wrap">${iconHtml}</div>
-                                        <div class="mat-tile-text">
-                                            <span class="mat-tile-name">${escapeHtml(m.name)}</span>
-                                            <span class="mat-tile-sub" style="color: ${subColor};">${escapeHtml(subLine)}</span>
+                                <span class="mat-mini-chip tabular" data-open-material="${esc(mName)}" title="Tap to track owned ${esc(mName)}">
+                                    ${g && g.image ? `<img src="${esc(g.image)}" alt="" loading="lazy">` : ""}
+                                    <span>${esc(mName)}</span>
+                                    <strong style="color:var(--text-primary);">×${mAmt}</strong>
+                                </span>
+                            `;
+                        }).join("")}
+                    </div>
+
+                    <div class="craft-footer">
+                        <div class="craft-footer-left">
+                            <button type="button" class="info-icon-btn" data-inspect-item="${esc(item.id)}" aria-label="View details for ${esc(item.name)}" title="Details &amp; recipe">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="12" cy="12" r="10"></circle>
+                                    <line x1="12" y1="16" x2="12" y2="12"></line>
+                                    <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                                </svg>
+                            </button>
+                            ${done > 0 ? `<span class="crafted-status-pill tabular">${allDone ? "✓ Done" : `${done}/${goal} done`}</span>` : ""}
+                        </div>
+                        <div class="qty-stepper" role="group" aria-label="Goal quantity for ${esc(item.name)}">
+                            <button type="button" class="step-btn" data-step="-1" data-item="${esc(item.id)}" aria-label="Decrease ${esc(item.name)}">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                            </button>
+                            <input type="number" min="0" inputmode="numeric" class="qty-input tabular" data-qty-input="${esc(item.id)}" value="${goal}" aria-label="Goal quantity for ${esc(item.name)}">
+                            <button type="button" class="step-btn plus" data-step="1" data-item="${esc(item.id)}" aria-label="Increase ${esc(item.name)}">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                            </button>
+                        </div>
+                    </div>
+                </article>
+            `;
+        }).join("");
+    }
+
+    /* =================================================================
+       RENDER: CHECKLIST TAB (Static Goal + True In-Place #8 Checkmark Draw)
+       Items stay in their workshop section so the circular progress ring
+       sweeps smoothly closed in place and draws the emerald tick!
+       ================================================================= */
+    const CHECK_CIRC = 87.96;
+
+    function updateChecklistProgressHeader() {
+        const q = computeActiveQueue();
+        const progressCard = document.getElementById("checklistProgressCard");
+
+        if (q.totalGoal === 0) {
+            progressCard.style.display = "none";
+            hasCelebratedCompletion = false;
+            return;
+        }
+
+        progressCard.style.display = "block";
+        const pct = Math.round((q.doneCount / q.totalGoal) * 100);
+        const complete = pct === 100;
+        progressCard.classList.toggle("goal-completed", complete);
+        document.getElementById("progressRatioText").textContent = `${q.doneCount} / ${q.totalGoal} crafted`;
+        document.getElementById("progressPctText").textContent = complete ? "100% Complete" : `${pct}%`;
+        document.getElementById("progressBarFill").style.width = `${pct}%`;
+        document.getElementById("progressBarTrack").setAttribute("aria-valuenow", String(pct));
+
+        const badge = document.getElementById("allDoneCheckBadge");
+        badge.style.display = complete ? "inline-flex" : "none";
+        if (complete) {
+            if (!badge.classList.contains("is-checked")) {
+                badge.classList.remove("just-completed");
+                void badge.offsetWidth;
+                badge.classList.add("is-checked", "just-completed");
+            }
+            if (!hasCelebratedCompletion && state.tab === "checklist") {
+                hasCelebratedCompletion = true;
+                launchConfetti();
+            }
+        } else {
+            hasCelebratedCompletion = false;
+            badge.classList.remove("is-checked", "just-completed");
+        }
+    }
+
+    function renderChecklist() {
+        updateChecklistProgressHeader();
+
+        const container = document.getElementById("checklistSections");
+        const planned = allItems.filter(it => (state.quantities[it.id] || 0) > 0);
+        if (!planned.length) {
+            container.innerHTML = `<div class="section-card" style="text-align:center; color:var(--text-muted);">No active crafting plan yet. Add items on <strong>Calculator</strong> (or tap <strong>+1 All</strong>) to track your crafts here.</div>`;
+            return;
+        }
+
+        let html = "";
+        const buildSection = (list, heading, accentColor, sectionKey) => {
+            const items = list.filter(it => (state.quantities[it.id] || 0) > 0);
+            if (!items.length) return;
+            const doneSum = items.reduce((s, i) => s + Math.min(state.quantities[i.id] || 0, state.completed[i.id] || 0), 0);
+            const goalSum = items.reduce((s, i) => s + (state.quantities[i.id] || 0), 0);
+
+            html += `
+                <div class="section-card" data-section-key="${sectionKey}">
+                    <button type="button" class="checklist-group-toggle" data-collapse-section>
+                        <span class="section-title" style="color:${accentColor};">${esc(heading)} <span class="tabular" data-section-count="${sectionKey}" style="font-size:0.82rem; color:var(--text-muted); font-weight:600;">(${doneSum}/${goalSum} done)</span></span>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                    </button>
+                    <div class="checklist-list">
+                        ${items.map(item => {
+                            const goal = state.quantities[item.id] || 0;
+                            const done = Math.min(goal, state.completed[item.id] || 0);
+                            const complete = goal > 0 && done >= goal;
+                            const offset = CHECK_CIRC * (1 - done / goal);
+                            return `
+                                <div class="checklist-row ${complete ? "is-complete" : ""}" data-check-item="${esc(item.id)}" role="button" tabindex="0" aria-pressed="${complete}" aria-label="${esc(item.name)}: ${done} of ${goal} crafted">
+                                    <div class="checklist-left">
+                                        <img src="${esc(item.image)}" alt="${esc(item.name)}" data-inspect-item="${esc(item.id)}">
+                                        <div>
+                                            <div class="checklist-name">${esc(item.name)}</div>
+                                            <div class="checklist-sub tabular" data-row-sub="${esc(item.id)}">
+                                                ${goal > 1 ? `${done} of ${goal} crafted · ` : (complete ? "Crafted · " : "")}${esc(fmtDuration(item.timeMinutes))}
+                                            </div>
                                         </div>
                                     </div>
-                                    <div class="mat-tile-right">
-                                        <span class="mat-tile-count">${m.ready ? "✓ Ready" : m.remaining.toLocaleString()}</span>
-                                    </div>
+                                    <button type="button" class="check-draw-btn ${complete ? "is-checked" : ""}" data-check-item="${esc(item.id)}" aria-label="${complete ? `Reset ${esc(item.name)} check` : `Check off ${esc(item.name)}`}">
+                                        <span class="check-frac-label tabular" data-row-frac="${esc(item.id)}" style="${!complete && goal > 1 && done > 0 ? "" : "opacity:0;"}">${done}/${goal}</span>
+                                        <svg class="check-draw-svg" viewBox="0 0 36 36" aria-hidden="true">
+                                            <circle class="check-ring-track" cx="18" cy="18" r="14"></circle>
+                                            <circle class="check-ring-fill" cx="18" cy="18" r="14" style="stroke-dashoffset:${offset.toFixed(2)};"></circle>
+                                            <path class="check-tick-path" d="M11.5 18.5 L16 23 L25 13.5"></path>
+                                        </svg>
+                                    </button>
                                 </div>
                             `;
                         }).join("")}
                     </div>
                 </div>
             `;
-        });
+        };
+
+        buildSection(dataset.items, activeEvent.workshopTitle, "var(--accent-gold)", "furn");
+        buildSection(dataset.pets, activeEvent.petWorkshopTitle, "var(--accent-pet)", "pets");
 
         container.innerHTML = html;
     }
 
-    // --- TAP-TO-INSPECT DETAIL MODAL (ITEMS + OWNED MATERIAL TRACKER) ---
-    function showModalWithEntry(entry, mode) {
-        // mode: 'craftable' | 'material'
-        const overlay = document.getElementById("itemModalOverlay");
-        const content = document.getElementById("itemModalContent");
-        if (!overlay || !content || !entry) return;
-
-        inspectedItemId = mode === "craftable" ? entry.id : null;
-        inspectedMaterialName = mode === "material" ? entry.name : null;
-
-        const badges = [];
-        if (entry.type) {
-            badges.push(`<span class="modal-badge">${escapeHtml(entry.type.charAt(0).toUpperCase() + entry.type.slice(1))}</span>`);
-        } else if (entry.source) {
-            badges.push(`<span class="modal-badge">Material</span>`);
-        }
-        if (entry.timeMinutes) {
-            badges.push(`<span class="modal-badge time">⏱ ${escapeHtml(formatTime(entry.timeMinutes))}</span>`);
+    // Live in-place DOM update for a single checklist row so the ring sweeps smoothly
+    // from its previous arc (e.g. 50% -> 100% or 0% -> 100%) and draws the tick in place!
+    function updateChecklistRowInPlace(itemId) {
+        const item = allItems.find(i => i.id === itemId);
+        const row = document.querySelector(`.checklist-row[data-check-item="${itemId}"]`);
+        if (!item || !row) {
+            renderChecklist();
+            return;
         }
 
-        let matsHtml = "";
-        if (entry.mats && Object.keys(entry.mats).length > 0) {
-            matsHtml = `
-                <div class="modal-section-title">Required Materials (Tap any to track bag stock)</div>
-                <div class="modal-mats-list">
-                    ${Object.entries(entry.mats).map(([matName, qty]) => {
-                        const meta = materialMetaMap.get(matName);
-                        const cat = getMaterialCategory(matName, activeEvent);
-                        const icon = meta && meta.image
-                            ? `<img src="${escapeHtml(meta.image)}" alt="${escapeHtml(matName)}" class="modal-mat-icon">`
-                            : `<span style="font-size: 1.1rem;">📦</span>`;
+        const goal = state.quantities[itemId] || 0;
+        const done = Math.min(goal, state.completed[itemId] || 0);
+        const complete = goal > 0 && done >= goal;
+        const offset = goal > 0 ? CHECK_CIRC * (1 - done / goal) : CHECK_CIRC;
+
+        row.classList.toggle("is-complete", complete);
+        row.setAttribute("aria-pressed", String(complete));
+        row.setAttribute("aria-label", `${item.name}: ${done} of ${goal} crafted`);
+
+        const subEl = row.querySelector(`[data-row-sub="${itemId}"]`);
+        if (subEl) {
+            subEl.textContent = `${goal > 1 ? `${done} of ${goal} crafted · ` : (complete ? "Crafted · " : "")}${fmtDuration(item.timeMinutes)}`;
+        }
+
+        const fracEl = row.querySelector(`[data-row-frac="${itemId}"]`);
+        if (fracEl) {
+            fracEl.textContent = `${done}/${goal}`;
+            fracEl.style.opacity = (!complete && goal > 1 && done > 0) ? "1" : "0";
+        }
+
+        const btn = row.querySelector(".check-draw-btn");
+        const ring = row.querySelector(".check-ring-fill");
+        if (ring) {
+            ring.style.strokeDashoffset = offset.toFixed(2);
+        }
+        if (btn) {
+            btn.classList.toggle("is-checked", complete);
+            btn.classList.remove("just-completed");
+            if (complete) {
+                void btn.offsetWidth;
+                btn.classList.add("just-completed");
+            }
+        }
+
+        // Update section header counter cleanly without rebuilding rows
+        const updateSecCount = (list, key) => {
+            const el = document.querySelector(`[data-section-count="${key}"]`);
+            if (!el) return;
+            const items = list.filter(it => (state.quantities[it.id] || 0) > 0);
+            const d = items.reduce((s, i) => s + Math.min(state.quantities[i.id] || 0, state.completed[i.id] || 0), 0);
+            const g = items.reduce((s, i) => s + (state.quantities[i.id] || 0), 0);
+            el.textContent = `(${d}/${g} done)`;
+        };
+        updateSecCount(dataset.items, "furn");
+        updateSecCount(dataset.pets, "pets");
+
+        updateChecklistProgressHeader();
+    }
+
+    /* =================================================================
+       RENDER: LIFETIME STATS TAB (Full Live Parity)
+       ================================================================= */
+    function renderStats() {
+        let totalItems = 0, totalFurn = 0, totalPets = 0, totalTime = 0;
+        const craftsList = [];
+        const crittersUsed = {};
+        const matsUsed = {};
+
+        allItems.forEach(item => {
+            const count = state.completed[item.id] || 0;
+            if (count <= 0) return;
+            totalItems += count;
+            totalTime += (item.timeMinutes || 0) * count;
+            const isPet = dataset.pets.some(p => p.id === item.id);
+            if (isPet) totalPets += count;
+            else totalFurn += count;
+
+            craftsList.push({ name: item.name, count, image: item.image });
+            if (item.mats) {
+                Object.entries(item.mats).forEach(([mat, qty]) => {
+                    const sum = qty * count;
+                    if (Array.isArray(activeEvent.critters) && activeEvent.critters.includes(mat)) {
+                        crittersUsed[mat] = (crittersUsed[mat] || 0) + sum;
+                    } else {
+                        matsUsed[mat] = (matsUsed[mat] || 0) + sum;
+                    }
+                });
+            }
+        });
+
+        const totalCritters = Object.values(crittersUsed).reduce((a, b) => a + b, 0);
+        const totalMats = Object.values(matsUsed).reduce((a, b) => a + b, 0);
+
+        document.getElementById("statsKpiGrid").innerHTML = `
+            <div class="kpi-card"><div class="kpi-label">Items Crafted</div><div class="kpi-num tabular" style="color:var(--accent-gold);">${totalItems.toLocaleString()}</div></div>
+            <div class="kpi-card"><div class="kpi-label">Total Craft Time</div><div class="kpi-num tabular">${esc(fmtDuration(totalTime))}</div></div>
+            <div class="kpi-card"><div class="kpi-label">Critters Used</div><div class="kpi-num tabular" style="color:var(--accent-rose);">${totalCritters.toLocaleString()}</div></div>
+            <div class="kpi-card"><div class="kpi-label">Materials Used</div><div class="kpi-num tabular" style="color:var(--accent-mint);">${totalMats.toLocaleString()}</div></div>
+        `;
+
+        craftsList.sort((a, b) => b.count - a.count);
+        const sortedCritters = Object.entries(crittersUsed).map(([name, count]) => ({ name, count, image: (glossaryMap.get(name) || {}).image })).sort((a, b) => b.count - a.count);
+        const sortedMats = Object.entries(matsUsed).map(([name, count]) => ({ name, count, image: (glossaryMap.get(name) || {}).image })).sort((a, b) => b.count - a.count);
+
+        const buildCard = (title, rows, emptyMsg) => `
+            <div class="section-card" style="margin-bottom:0;">
+                <h3 class="section-title" style="margin-bottom:10px;">${esc(title)}</h3>
+                ${rows.length ? rows.map(r => `
+                    <div class="stat-list-row">
+                        <span class="stat-list-left">
+                            ${r.image ? `<img src="${esc(r.image)}" alt="" loading="lazy">` : ""}
+                            <span>${esc(r.name)}</span>
+                        </span>
+                        <span class="stat-list-val tabular">${r.count.toLocaleString()}</span>
+                    </div>
+                `).join("") : `<div style="color:var(--text-muted); font-size:0.84rem; padding:6px 0;">${esc(emptyMsg)}</div>`}
+            </div>
+        `;
+
+        const overviewCard = `
+            <div class="section-card" style="margin-bottom:0;">
+                <h3 class="section-title" style="margin-bottom:10px;">Workshop Overview</h3>
+                <div class="stat-list-row"><span class="stat-list-left">Furniture Crafted</span><span class="stat-list-val tabular">${totalFurn.toLocaleString()}</span></div>
+                <div class="stat-list-row"><span class="stat-list-left">Pets &amp; Supplements</span><span class="stat-list-val tabular">${totalPets.toLocaleString()}</span></div>
+                <div class="stat-list-row"><span class="stat-list-left">Active Event</span><span class="stat-list-val">${esc(activeEvent.name)}</span></div>
+            </div>
+        `;
+
+        document.getElementById("statsCardsGrid").innerHTML =
+            overviewCard +
+            buildCard("Crafts Breakdown", craftsList, "Check off items in Checklist to track stats.") +
+            buildCard("Critters Caught", sortedCritters, "No critters consumed yet.") +
+            buildCard("Resources Consumed", sortedMats, "No materials consumed yet.");
+    }
+
+    /* =================================================================
+       RENDER: MATERIALS & LORE (Full 4-Section Clickable Catalog)
+       ================================================================= */
+    function renderLore() {
+        const usedNames = new Set();
+        allItems.forEach(item => {
+            if (item.mats) Object.keys(item.mats).forEach(m => usedNames.add(m));
+        });
+        const eventGlossaryNames = new Set(dataset.glossary.map(g => g.name));
+        const usedCore = (typeof coreGlossary !== "undefined" ? coreGlossary : []).filter(
+            c => usedNames.has(c.name) && !eventGlossaryNames.has(c.name)
+        );
+
+        const sections = [
+            { key: "ev_mats", title: "Event Currency, Critters & Relics", color: "var(--accent-gold)", list: dataset.glossary, isCraft: false },
+            { key: "core_used", title: "Core Materials Used in This Event", color: "var(--accent-mint)", list: usedCore, isCraft: false },
+            { key: "ev_furn", title: `${activeEvent.workshopTitle} Lore`, color: "var(--accent-gold)", list: dataset.items, isCraft: true },
+            { key: "ev_pets", title: `${activeEvent.petWorkshopTitle} Lore`, color: "var(--accent-pet)", list: dataset.pets, isCraft: true }
+        ].filter(sec => state.loreFilter === "all" || state.loreFilter === sec.key);
+
+        const container = document.getElementById("loreSectionsContainer");
+        container.innerHTML = sections.map(sec => {
+            if (!sec.list.length) return "";
+            return `
+                <h2 class="lore-section-heading" style="color:${sec.color};">${esc(sec.title)} (${sec.list.length})</h2>
+                <div class="lore-grid">
+                    ${sec.list.map(entry => {
+                        const owned = !sec.isCraft ? (state.owned[entry.name] || 0) : 0;
                         return `
-                            <div
-                                class="modal-mat-row"
-                                role="button"
-                                tabindex="0"
-                                onclick="openMaterialModal('${escapeJsAttr(matName)}')"
-                                onkeydown="handleCardKey(event, () => openMaterialModal('${escapeJsAttr(matName)}'))"
-                            >
-                                <div class="modal-mat-left">
-                                    ${icon}
-                                    <div style="display:flex;flex-direction:column;">
-                                        <span style="font-weight:600;font-size:0.86rem;">${escapeHtml(matName)}</span>
-                                        <span style="font-size:0.68rem;font-weight:700;color:${cat.color};text-transform:uppercase;">${escapeHtml(cat.group)}</span>
+                            <article class="lore-card" ${sec.isCraft ? `data-inspect-item="${esc(entry.id)}"` : `data-open-material="${esc(entry.name)}"`} role="button" tabindex="0">
+                                ${entry.image ? `<img src="${esc(entry.image)}" alt="${esc(entry.name)}" loading="lazy">` : ""}
+                                <div style="min-width:0; flex:1;">
+                                    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                                        <div style="font-family:var(--font-display); font-weight:600; font-size:0.98rem;">${esc(entry.name)}</div>
+                                        ${owned > 0 ? `<span class="meta-tag tabular" style="color:var(--accent-mint); background:var(--accent-mint-soft);">Own ${owned.toLocaleString()}</span>` : ""}
                                     </div>
+                                    ${entry.source ? `<span class="lore-source">${esc(entry.source)}</span>` : ""}
+                                    ${entry.timeMinutes ? `<span class="lore-source tabular">${esc(fmtDuration(entry.timeMinutes))}</span>` : ""}
+                                    ${entry.lore ? `<p class="lore-text">${esc(entry.lore)}</p>` : ""}
                                 </div>
-                                <span class="modal-mat-qty">×${qty.toLocaleString()}</span>
-                            </div>
+                            </article>
                         `;
                     }).join("")}
                 </div>
             `;
-        }
-
-        let sourceHtml = "";
-        if (entry.source) {
-            sourceHtml = `
-                <div class="modal-section-title">How to Obtain</div>
-                <div style="margin-bottom: 14px;"><span class="source-pill">📍 ${escapeHtml(entry.source)}</span></div>
-            `;
-        }
-
-        let controlsHtml = "";
-        if (mode === "craftable" && entry.id) {
-            const qty = quantities[entry.id] || 0;
-            controlsHtml = `
-                <div class="modal-qty-bar">
-                    <div class="modal-qty-row">
-                        <span class="modal-qty-label">Queue Quantity</span>
-                        <div class="qty-stepper" style="width: 152px;">
-                            <button type="button" class="step-btn" onclick="updateQty('${escapeJsAttr(entry.id)}', -1)">−</button>
-                            <input type="number" min="0" id="modalQtyInput" class="qty-input" value="${qty}" onchange="setQty('${escapeJsAttr(entry.id)}', this.value)" onfocus="this.select()">
-                            <button type="button" class="step-btn plus" onclick="updateQty('${escapeJsAttr(entry.id)}', 1)">+</button>
-                        </div>
-                    </div>
-                </div>
-            `;
-        } else if (mode === "material" && entry.name) {
-            const { totals } = computeActiveMaterialTotals();
-            const needed = totals[entry.name] || 0;
-            const owned = ownedMaterials[entry.name] || 0;
-            const rem = Math.max(0, needed - owned);
-            const isLargeUnit = entry.name === activeEvent.eventCurrency || needed >= 100;
-            const escapedMat = escapeJsAttr(entry.name);
-
-            const quickStepButtons = isLargeUnit
-                ? `
-                    <button type="button" class="modal-step-chip" onclick="adjustOwned('${escapedMat}', -500)">−500</button>
-                    <button type="button" class="modal-step-chip" onclick="adjustOwned('${escapedMat}', 100)">+100</button>
-                    <button type="button" class="modal-step-chip" onclick="adjustOwned('${escapedMat}', 500)">+500</button>
-                    <button type="button" class="modal-step-chip" onclick="adjustOwned('${escapedMat}', 1000)">+1,000</button>
-                `
-                : `
-                    <button type="button" class="modal-step-chip" onclick="adjustOwned('${escapedMat}', -5)">−5</button>
-                    <button type="button" class="modal-step-chip" onclick="adjustOwned('${escapedMat}', -1)">−1</button>
-                    <button type="button" class="modal-step-chip" onclick="adjustOwned('${escapedMat}', 1)">+1</button>
-                    <button type="button" class="modal-step-chip" onclick="adjustOwned('${escapedMat}', 5)">+5</button>
-                `;
-
-            controlsHtml = `
-                <div class="modal-qty-bar">
-                    <div>
-                        <div class="modal-qty-label">Owned in Bag</div>
-                        <div style="font-size:0.76rem;color:var(--text-muted);margin-top:2px;" id="modalOwnedStatus">
-                            ${needed > 0
-                                ? (rem === 0 ? `✓ Ready! (Need ${needed.toLocaleString()})` : `${rem.toLocaleString()} more needed (of ${needed.toLocaleString()})`)
-                                : "Not currently in your active queue"
-                            }
-                        </div>
-                    </div>
-                    <div class="modal-owned-input-wrap">
-                        <input
-                            type="number"
-                            inputmode="numeric"
-                            pattern="[0-9]*"
-                            min="0"
-                            id="modalOwnedInput"
-                            class="modal-owned-input"
-                            placeholder="0"
-                            value="${owned > 0 ? owned : ""}"
-                            aria-label="Owned ${escapeHtml(entry.name)} in bag"
-                            oninput="setOwned('${escapedMat}', this.value, true)"
-                            onfocus="this.select()"
-                        >
-                    </div>
-                    <div class="modal-quick-steps">${quickStepButtons}</div>
-                    ${needed > 0 ? `
-                        <div class="modal-owned-shortcuts">
-                            <button type="button" class="modal-shortcut-btn ready" onclick="setOwned('${escapedMat}', ${needed})">✓ Mark All Owned (${needed.toLocaleString()})</button>
-                            <button type="button" class="modal-shortcut-btn" onclick="setOwned('${escapedMat}', 0)">Clear</button>
-                        </div>
-                    ` : ""}
-                </div>
-            `;
-        }
-
-        content.innerHTML = `
-            <div class="modal-sprite-stage">
-                ${entry.image ? `<img src="${escapeHtml(entry.image)}" alt="${escapeHtml(entry.name)}" class="modal-sprite-img">` : `<span style="font-size:3rem;">✨</span>`}
-            </div>
-            <div class="modal-badges">${badges.join("")}</div>
-            <h2 class="modal-title">${escapeHtml(entry.name)}</h2>
-            ${entry.lore ? `<p class="modal-lore">"${escapeHtml(entry.lore)}"</p>` : ""}
-            ${matsHtml}
-            ${sourceHtml}
-            ${controlsHtml}
-        `;
-
-        overlay.classList.add("open");
+        }).join("");
     }
 
-    window.openItemModalById = function (itemId) {
-        const found = getAllActiveCraftables().find(i => i.id === itemId);
-        if (found) showModalWithEntry(found, "craftable");
-    };
+    /* =================================================================
+       INSPECTOR & OWNED-IN-BAG MODAL (Full Live Parity)
+       ================================================================= */
+    const scrim = document.getElementById("overlayScrim");
+    const drawer = document.getElementById("sideDrawer");
+    const modal = document.getElementById("itemModal");
 
-    window.openMaterialModal = function (matName) {
-        const meta = materialMetaMap.get(matName);
-        if (meta) {
-            showModalWithEntry(meta, "material");
-        } else {
-            const cat = getMaterialCategory(matName, activeEvent);
-            showModalWithEntry({ name: matName, source: cat.group, lore: "" }, "material");
-        }
-    };
-
-    window.openCatalogModal = function (payloadKey) {
-        const record = catalogLookup.get(payloadKey);
-        if (!record) return;
-        showModalWithEntry(record.entry, record.isCraftable ? "craftable" : "material");
-    };
-
-    window.closeItemModal = function (ev) {
-        if (ev && ev.target !== ev.currentTarget) return;
-        const overlay = document.getElementById("itemModalOverlay");
-        if (overlay) overlay.classList.remove("open");
+    function closeOverlays() {
+        scrim.classList.remove("open");
+        drawer.classList.remove("open");
+        modal.classList.remove("open");
         inspectedItemId = null;
         inspectedMaterialName = null;
-    };
+    }
 
-    // --- OWNED MATERIAL HANDLERS ---
-    function refreshOwnedModalDisplay(matName, fromTyping) {
+    function openItemModal(itemId) {
+        const item = allItems.find(i => i.id === itemId);
+        if (!item) return;
+        inspectedItemId = item.id;
+        inspectedMaterialName = null;
+        const qty = state.quantities[item.id] || 0;
+
+        document.getElementById("modalBody").innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:14px;">
+                <div style="display:flex; align-items:center; gap:14px;">
+                    <div class="sprite-pedestal" style="width:74px; height:74px;">
+                        <img src="${esc(item.image)}" alt="${esc(item.name)}">
+                    </div>
+                    <div>
+                        <h2 style="margin:0 0 6px; font-family:var(--font-display); font-size:1.25rem;">${esc(item.name)}</h2>
+                        <span class="meta-tag tabular">${esc(fmtDuration(item.timeMinutes))} craft time</span>
+                    </div>
+                </div>
+                <button type="button" class="glass-icon-btn" id="modalCloseBtn" aria-label="Close modal" style="width:34px; height:34px;">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            ${item.lore ? `<p style="margin:14px 0; font-size:0.88rem; line-height:1.55; color:var(--text-secondary);">"${esc(item.lore)}"</p>` : ""}
+            <div class="drawer-label" style="margin-bottom:8px;">Required Materials (Tap any to track owned stock)</div>
+            <div style="display:grid; gap:7px;">
+                ${Object.entries(item.mats || {}).map(([mName, amt]) => {
+                    const g = glossaryMap.get(mName);
+                    const cat = getMaterialCategory(mName);
+                    const owned = state.owned[mName] || 0;
+                    return `
+                        <div class="dock-mat-card" data-open-material="${esc(mName)}" role="button" tabindex="0">
+                            <div class="dock-mat-left">
+                                ${g && g.image ? `<img src="${esc(g.image)}" alt="">` : ""}
+                                <div style="min-width:0;">
+                                    <div class="dock-mat-name">${esc(mName)}</div>
+                                    <div class="dock-mat-sub" style="color:${cat.color};">${owned > 0 ? `Owned: ${owned.toLocaleString()} · ` : ""}${esc(cat.group)}</div>
+                                </div>
+                            </div>
+                            <span class="dock-mat-qty tabular">×${amt.toLocaleString()}</span>
+                        </div>
+                    `;
+                }).join("")}
+            </div>
+            <div class="modal-control-box" style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+                <span style="font-size:0.86rem; font-weight:700;">Queue Quantity</span>
+                <div class="qty-stepper">
+                    <button type="button" class="step-btn" data-step="-1" data-item="${esc(item.id)}" aria-label="Decrease">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    </button>
+                    <input type="number" min="0" inputmode="numeric" id="modalQtyInput" class="qty-input tabular" data-qty-input="${esc(item.id)}" value="${qty}">
+                    <button type="button" class="step-btn plus" data-step="1" data-item="${esc(item.id)}" aria-label="Increase">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    </button>
+                </div>
+            </div>
+        `;
+        document.getElementById("modalCloseBtn").addEventListener("click", closeOverlays);
+        scrim.classList.add("open");
+        modal.classList.add("open");
+    }
+
+    function openMaterialModal(matName) {
+        const entry = glossaryMap.get(matName) || { name: matName, source: getMaterialCategory(matName).group, lore: "" };
+        inspectedMaterialName = entry.name;
+        inspectedItemId = null;
+
+        const { totals } = computeActiveQueue();
+        const needed = totals[entry.name] || 0;
+        const owned = state.owned[entry.name] || 0;
+        const rem = Math.max(0, needed - owned);
+        const isLarge = entry.name === activeEvent.eventCurrency || needed >= 100;
+
+        const steps = isLarge ? [-500, 100, 500, 1000] : [-5, -1, 1, 5];
+
+        document.getElementById("modalBody").innerHTML = `
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:14px;">
+                <div style="display:flex; align-items:center; gap:14px;">
+                    <div class="sprite-pedestal" style="width:74px; height:74px;">
+                        ${entry.image ? `<img src="${esc(entry.image)}" alt="${esc(entry.name)}">` : ""}
+                    </div>
+                    <div>
+                        <h2 style="margin:0 0 6px; font-family:var(--font-display); font-size:1.25rem;">${esc(entry.name)}</h2>
+                        ${entry.source ? `<span class="lore-source" style="margin:0;">${esc(entry.source)}</span>` : ""}
+                    </div>
+                </div>
+                <button type="button" class="glass-icon-btn" id="modalCloseBtn" aria-label="Close modal" style="width:34px; height:34px;">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            ${entry.lore ? `<p style="margin:14px 0 0; font-size:0.88rem; line-height:1.55; color:var(--text-secondary);">"${esc(entry.lore)}"</p>` : ""}
+
+            <div class="modal-control-box">
+                <div style="font-size:0.86rem; font-weight:700;">Owned in Bag</div>
+                <div id="modalOwnedStatus" class="tabular" style="font-size:0.78rem; color:${rem === 0 && needed > 0 ? "var(--accent-mint)" : "var(--text-muted)"}; margin-top:3px;">
+                    ${needed > 0
+                        ? (rem === 0 ? `✓ Ready! (Need ${needed.toLocaleString()})` : `${rem.toLocaleString()} more needed (of ${needed.toLocaleString()})`)
+                        : "Not currently in your active queue"
+                    }
+                </div>
+
+                <input
+                    type="number"
+                    inputmode="numeric"
+                    min="0"
+                    id="modalOwnedInput"
+                    class="owned-input-field tabular"
+                    placeholder="0"
+                    value="${owned > 0 ? owned : ""}"
+                    aria-label="Owned ${esc(entry.name)} in bag"
+                >
+
+                <div class="quick-steps-row">
+                    ${steps.map(d => `
+                        <button type="button" class="quick-step-chip tabular" data-owned-delta="${d}">
+                            ${d > 0 ? `+${d.toLocaleString()}` : `−${Math.abs(d).toLocaleString()}`}
+                        </button>
+                    `).join("")}
+                </div>
+
+                ${needed > 0 ? `
+                    <div class="owned-shortcuts-row">
+                        <button type="button" class="shortcut-btn ready tabular" data-owned-set="${needed}">✓ Mark All Owned (${needed.toLocaleString()})</button>
+                        <button type="button" class="shortcut-btn" data-owned-set="0">Clear</button>
+                    </div>
+                ` : ""}
+            </div>
+        `;
+
+        document.getElementById("modalCloseBtn").addEventListener("click", closeOverlays);
+        const ownedInput = document.getElementById("modalOwnedInput");
+        ownedInput.addEventListener("input", () => setOwned(entry.name, ownedInput.value, true));
+        ownedInput.addEventListener("focus", () => ownedInput.select());
+
+        scrim.classList.add("open");
+        modal.classList.add("open");
+    }
+
+    function refreshOwnedModal(matName, fromTyping) {
         if (inspectedMaterialName !== matName) return;
-        const owned = ownedMaterials[matName] || 0;
+        const owned = state.owned[matName] || 0;
         const input = document.getElementById("modalOwnedInput");
         if (input && !fromTyping) input.value = owned > 0 ? String(owned) : "";
         const status = document.getElementById("modalOwnedStatus");
         if (status) {
-            const { totals } = computeActiveMaterialTotals();
+            const { totals } = computeActiveQueue();
             const needed = totals[matName] || 0;
             const rem = Math.max(0, needed - owned);
+            status.style.color = rem === 0 && needed > 0 ? "var(--accent-mint)" : "var(--text-muted)";
             status.textContent = needed > 0
                 ? (rem === 0 ? `✓ Ready! (Need ${needed.toLocaleString()})` : `${rem.toLocaleString()} more needed (of ${needed.toLocaleString()})`)
                 : "Not currently in your active queue";
         }
     }
 
-    window.setOwned = function (matName, rawVal, fromTyping) {
+    function setOwned(matName, rawVal, fromTyping) {
         const val = Math.max(0, parseInt(rawVal, 10) || 0);
-        if (val === 0) delete ownedMaterials[matName];
-        else ownedMaterials[matName] = val;
+        if (val === 0) delete state.owned[matName];
+        else state.owned[matName] = val;
         saveState();
-        renderBottomSheet(false);
-        refreshOwnedModalDisplay(matName, Boolean(fromTyping));
-    };
+        renderDockAndBadge();
+        if (state.tab === "lore") renderLore();
+        refreshOwnedModal(matName, Boolean(fromTyping));
+    }
 
-    window.adjustOwned = function (matName, delta) {
-        const next = Math.max(0, (ownedMaterials[matName] || 0) + delta);
-        window.setOwned(matName, next);
-    };
-
-    window.clearOwnedMaterials = function () {
-        const snapshot = { ...ownedMaterials };
-        ownedMaterials = {};
+    function syncAll() {
         saveState();
-        renderBottomSheet(false);
-        showToast("Cleared owned material counts", () => {
-            ownedMaterials = snapshot;
-            saveState();
-            renderBottomSheet(false);
-        });
-    };
-
-    // --- QUANTITY & CHECKLIST HANDLERS ---
-    function syncAllViews(shouldPulseDock) {
-        saveState();
-        renderCalculatorGrid();
+        renderDockAndBadge();
+        renderCalculator();
         renderChecklist();
-        renderHeroProgress();
-        renderBottomSheet(Boolean(shouldPulseDock));
-        if (currentTab === "statsTab") renderStats();
+        renderStats();
+        renderLore();
         if (inspectedItemId) {
             const input = document.getElementById("modalQtyInput");
-            if (input) input.value = quantities[inspectedItemId] || 0;
+            if (input) input.value = state.quantities[inspectedItemId] || 0;
         }
     }
 
-    window.updateQty = function (itemId, delta) {
-        quantities[itemId] = Math.max(0, (quantities[itemId] || 0) + delta);
-        syncAllViews(true);
-    };
+    /* =================================================================
+       NAVIGATION & EVENT DELEGATION
+       ================================================================= */
+    const heroCard = document.getElementById("eventHeroCard");
+    const dockEl = document.getElementById("materialsDock");
 
-    window.setQty = function (itemId, rawVal) {
-        quantities[itemId] = Math.max(0, parseInt(rawVal, 10) || 0);
-        syncAllViews(true);
-    };
+    function switchTab(tabKey) {
+        state.tab = tabKey;
+        heroCard.classList.toggle("is-compact", tabKey !== "calculator");
 
-    window.completeCraft = function (itemId) {
-        if ((quantities[itemId] || 0) <= 0) return;
-        const item = getAllActiveCraftables().find(i => i.id === itemId);
-        quantities[itemId]--;
-        completedCrafts[itemId] = (completedCrafts[itemId] || 0) + 1;
-        syncAllViews(true);
-        showToast(`Crafted ${item ? item.name : "item"}`, () => {
-            window.undoCraft(itemId);
-        });
-    };
-
-    window.undoCraft = function (itemId) {
-        if ((completedCrafts[itemId] || 0) <= 0) return;
-        completedCrafts[itemId]--;
-        quantities[itemId] = (quantities[itemId] || 0) + 1;
-        syncAllViews(false);
-    };
-
-    window.resetEventProgress = function () {
-        const snapQty = { ...quantities };
-        const snapDone = { ...completedCrafts };
-        const snapOwned = { ...ownedMaterials };
-        const hasAnything =
-            Object.values(snapQty).some(v => v > 0) ||
-            Object.values(snapDone).some(v => v > 0) ||
-            Object.values(snapOwned).some(v => v > 0);
-        if (!hasAnything) return;
-
-        quantities = {};
-        completedCrafts = {};
-        ownedMaterials = {};
-        hasCelebratedCompletion = false;
-        syncAllViews(false);
-
-        showToast(`Reset ${activeEvent.name} progress`, () => {
-            quantities = snapQty;
-            completedCrafts = snapDone;
-            ownedMaterials = snapOwned;
-            syncAllViews(false);
-        });
-    };
-
-    window.switchCategory = function (category) {
-        currentCategory = category;
-        const furnBtn = document.getElementById("subTabFurniture");
-        const petsBtn = document.getElementById("subTabPets");
-        if (furnBtn && petsBtn) {
-            furnBtn.classList.toggle("active-furniture", category === "furniture");
-            petsBtn.classList.toggle("active-pets", category === "pets");
-            furnBtn.setAttribute("aria-selected", String(category === "furniture"));
-            petsBtn.setAttribute("aria-selected", String(category === "pets"));
-        }
-        renderCalculatorGrid();
-    };
-
-    window.switchTab = function (tabId) {
-        currentTab = tabId;
-        document.querySelectorAll(".tab-panel").forEach(p => p.classList.remove("active"));
-        document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
-
-        const panel = document.getElementById(tabId);
-        if (panel) panel.classList.add("active");
-
-        const navBtn = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
-        if (navBtn) navBtn.classList.add("active");
-
-        const dock = document.getElementById("bottomSheet");
-        const showDock = tabId === "calculatorTab" || tabId === "checklistTab";
-        if (dock) dock.style.display = showDock ? "block" : "none";
+        const showDock = tabKey === "calculator" || tabKey === "checklist";
+        dockEl.style.display = showDock ? "block" : "none";
         document.body.classList.toggle("no-dock", !showDock);
 
-        if (tabId === "checklistTab") renderChecklist();
-        if (tabId === "statsTab") renderStats();
-        if (tabId === "materialsLoreTab") renderMaterialsAndLore();
-        renderHeroProgress();
-    };
+        const btns = Array.from(primaryRail.querySelectorAll(".pill-nav-btn"));
+        let activeBtn = null;
+        btns.forEach(btn => {
+            const match = btn.dataset.tab === tabKey;
+            btn.classList.toggle("active", match);
+            btn.setAttribute("aria-selected", String(match));
+            if (match) activeBtn = btn;
+        });
+        primaryPill.positionTo(activeBtn, true);
 
-    window.toggleSheet = function () {
-        const sheet = document.getElementById("bottomSheet");
-        const label = document.getElementById("sheetToggleLabel");
-        if (!sheet) return;
-        const isOpen = sheet.classList.toggle("open");
-        if (label) label.textContent = isOpen ? "Hide ▾" : "Materials ▴";
-    };
+        document.querySelectorAll(".tab-panel").forEach(p => {
+            p.classList.toggle("active", p.id === `panel-${tabKey}`);
+        });
 
-    window.toggleDrawer = function () {
-        document.getElementById("drawer").classList.toggle("open");
-        document.getElementById("drawerOverlay").classList.toggle("open");
-    };
+        if (tabKey === "calculator") {
+            requestAnimationFrame(() => {
+                const subBtn = workshopRail.querySelector(".sub-pill-btn.active");
+                if (subBtn) workshopPill.positionTo(subBtn, false);
+            });
+        }
+        if (tabKey === "checklist") renderChecklist();
+        if (tabKey === "stats") renderStats();
+        if (tabKey === "lore") renderLore();
+    }
 
-    window.closeDrawerIfOpen = function () {
-        document.getElementById("drawer").classList.remove("open");
-        document.getElementById("drawerOverlay").classList.remove("open");
-    };
+    primaryRail.addEventListener("click", e => {
+        const btn = e.target.closest(".pill-nav-btn");
+        if (btn) switchTab(btn.dataset.tab);
+    });
 
-    window.copyDiscordHandle = function () {
+    primaryRail.addEventListener("keydown", e => {
+        const btns = Array.from(primaryRail.querySelectorAll(".pill-nav-btn"));
+        const idx = btns.findIndex(b => b.classList.contains("active"));
+        let nextIdx = idx;
+        if (e.key === "ArrowRight") nextIdx = (idx + 1) % btns.length;
+        else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + btns.length) % btns.length;
+        else if (e.key === "Home") nextIdx = 0;
+        else if (e.key === "End") nextIdx = btns.length - 1;
+        else return;
+        e.preventDefault();
+        btns[nextIdx].focus();
+        switchTab(btns[nextIdx].dataset.tab);
+    });
+
+    workshopRail.addEventListener("click", e => {
+        const btn = e.target.closest(".sub-pill-btn");
+        if (!btn) return;
+        state.category = btn.dataset.cat;
+        workshopRail.querySelectorAll(".sub-pill-btn").forEach(b => {
+            const active = b === btn;
+            b.classList.toggle("active", active);
+            b.setAttribute("aria-selected", String(active));
+        });
+        workshopPill.positionTo(btn, true);
+        renderCalculator();
+    });
+
+    // Global delegation for steppers, modals, material stock, and checklist
+    document.addEventListener("click", e => {
+        const stepBtn = e.target.closest("[data-step]");
+        if (stepBtn) {
+            const id = stepBtn.dataset.item;
+            const nextGoal = Math.max(0, (state.quantities[id] || 0) + Number(stepBtn.dataset.step));
+            state.quantities[id] = nextGoal;
+            if ((state.completed[id] || 0) > nextGoal) state.completed[id] = nextGoal;
+            syncAll();
+            return;
+        }
+
+        const ownedDelta = e.target.closest("[data-owned-delta]");
+        if (ownedDelta && inspectedMaterialName) {
+            const next = Math.max(0, (state.owned[inspectedMaterialName] || 0) + Number(ownedDelta.dataset.ownedDelta));
+            setOwned(inspectedMaterialName, next, false);
+            return;
+        }
+
+        const ownedSet = e.target.closest("[data-owned-set]");
+        if (ownedSet && inspectedMaterialName) {
+            setOwned(inspectedMaterialName, Number(ownedSet.dataset.ownedSet), false);
+            return;
+        }
+
+        if (e.target.closest("#clearOwnedBtn")) {
+            const snap = { ...state.owned };
+            state.owned = {};
+            saveState();
+            renderDockAndBadge();
+            if (state.tab === "lore") renderLore();
+            showToast("Cleared owned material counts", () => {
+                state.owned = snap;
+                saveState();
+                renderDockAndBadge();
+                if (state.tab === "lore") renderLore();
+            });
+            return;
+        }
+
+        const matTarget = e.target.closest("[data-open-material]");
+        if (matTarget) {
+            openMaterialModal(matTarget.dataset.openMaterial);
+            return;
+        }
+
+        const inspectTarget = e.target.closest("[data-inspect-item]");
+        if (inspectTarget && !e.target.closest("[data-open-material]")) {
+            openItemModal(inspectTarget.dataset.inspectItem);
+            return;
+        }
+
+        const collapseBtn = e.target.closest("[data-collapse-section]");
+        if (collapseBtn) {
+            collapseBtn.closest(".section-card").classList.toggle("collapsed");
+            return;
+        }
+
+        const checkItemEl = e.target.closest("[data-check-item]");
+        if (checkItemEl && !e.target.closest("[data-inspect-item]")) {
+            const id = checkItemEl.dataset.checkItem;
+            const goal = state.quantities[id] || 0;
+            if (goal <= 0) return;
+            const item = allItems.find(i => i.id === id);
+            const prevDone = Math.min(goal, state.completed[id] || 0);
+            const nextDone = prevDone >= goal ? 0 : prevDone + 1;
+
+            state.completed[id] = nextDone;
+            saveState();
+            updateChecklistRowInPlace(id);
+            renderDockAndBadge();
+            renderCalculator();
+            renderStats();
+
+            const msg = nextDone === 0
+                ? `Unchecked ${item ? item.name : "item"}`
+                : (nextDone >= goal ? `Completed ${item ? item.name : "item"}` : `Crafted ${item ? item.name : "item"} (${nextDone}/${goal})`);
+
+            showToast(msg, () => {
+                state.completed[id] = prevDone;
+                saveState();
+                updateChecklistRowInPlace(id);
+                renderDockAndBadge();
+                renderCalculator();
+                renderStats();
+            });
+        }
+    });
+
+    // Keyboard support for Checklist rows (Enter / Space)
+    document.addEventListener("keydown", e => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        const row = e.target.closest(".checklist-row[data-check-item]");
+        if (row) {
+            e.preventDefault();
+            row.click();
+        }
+    });
+
+    // Direct typed quantity inputs (cards + item modal)
+    document.addEventListener("change", e => {
+        const qtyInput = e.target.closest("[data-qty-input]");
+        if (!qtyInput) return;
+        const id = qtyInput.dataset.qtyInput;
+        const nextGoal = Math.max(0, parseInt(qtyInput.value, 10) || 0);
+        state.quantities[id] = nextGoal;
+        if ((state.completed[id] || 0) > nextGoal) state.completed[id] = nextGoal;
+        syncAll();
+    });
+    document.addEventListener("focusin", e => {
+        if (e.target.matches("[data-qty-input]")) e.target.select();
+    });
+
+    // Spotlight hover glow on Calculator cards
+    document.getElementById("calculatorGrid").addEventListener("pointermove", e => {
+        const card = e.target.closest(".craft-card");
+        if (!card) return;
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+        card.style.setProperty("--my", `${e.clientY - rect.top}px`);
+    });
+
+    // Toolbar actions
+    document.getElementById("itemSearchInput").addEventListener("input", e => {
+        state.search = e.target.value;
+        renderCalculator();
+    });
+    document.getElementById("addAllBtn").addEventListener("click", () => {
+        const list = state.category === "furniture" ? dataset.items : dataset.pets;
+        const snap = { ...state.quantities };
+        list.forEach(it => { state.quantities[it.id] = (state.quantities[it.id] || 0) + 1; });
+        syncAll();
+        const label = state.category === "furniture" ? activeEvent.workshopTitle : activeEvent.petWorkshopTitle;
+        showToast(`Added +1 of each in ${label}`, () => {
+            state.quantities = snap;
+            syncAll();
+        });
+    });
+    document.getElementById("selectedOnlyBtn").addEventListener("click", e => {
+        state.selectedOnly = !state.selectedOnly;
+        e.currentTarget.classList.toggle("is-on", state.selectedOnly);
+        e.currentTarget.setAttribute("aria-pressed", String(state.selectedOnly));
+        renderCalculator();
+    });
+    document.getElementById("sortSelect").addEventListener("change", e => {
+        state.sort = e.target.value;
+        renderCalculator();
+    });
+    document.getElementById("resetEventBtn").addEventListener("click", () => {
+        const snapQ = { ...state.quantities };
+        const snapD = { ...state.completed };
+        const snapO = { ...state.owned };
+        const hasAny = Object.values(snapQ).some(v => v > 0) || Object.values(snapD).some(v => v > 0) || Object.values(snapO).some(v => v > 0);
+        if (!hasAny) return;
+        state.quantities = {};
+        state.completed = {};
+        state.owned = {};
+        hasCelebratedCompletion = false;
+        syncAll();
+        showToast(`Reset ${activeEvent.name} progress`, () => {
+            state.quantities = snapQ;
+            state.completed = snapD;
+            state.owned = snapO;
+            syncAll();
+        });
+    });
+
+    document.getElementById("loreFilterGroup").addEventListener("click", e => {
+        const btn = e.target.closest("[data-lore-filter]");
+        if (!btn) return;
+        state.loreFilter = btn.dataset.loreFilter;
+        document.querySelectorAll("[data-lore-filter]").forEach(b => b.classList.toggle("is-on", b === btn));
+        renderLore();
+    });
+
+    // Dock & Drawer & Discord Copy
+    const dockToggleBtn = document.getElementById("dockToggleBtn");
+    dockToggleBtn.addEventListener("click", () => {
+        const open = dockEl.classList.toggle("open");
+        dockToggleBtn.setAttribute("aria-expanded", String(open));
+        document.getElementById("dockToggleText").textContent = open ? "Hide" : "Materials";
+    });
+
+    document.getElementById("drawerOpenBtn").addEventListener("click", () => {
+        scrim.classList.add("open");
+        drawer.classList.add("open");
+    });
+    document.getElementById("drawerCloseBtn").addEventListener("click", closeOverlays);
+    scrim.addEventListener("click", closeOverlays);
+    document.addEventListener("keydown", e => { if (e.key === "Escape") closeOverlays(); });
+
+    document.getElementById("copyDiscordBtn").addEventListener("click", () => {
         const badge = document.getElementById("discordCopyBadge");
         const done = () => {
-            if (!badge) return;
             badge.textContent = "Copied!";
             setTimeout(() => { badge.textContent = "Copy"; }, 1800);
         };
         if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText("Benni1433").then(done).catch(() => alert("Discord: Benni1433"));
+            navigator.clipboard.writeText("Benni1433").then(done).catch(done);
         } else {
-            alert("Discord: Benni1433");
-        }
-    };
-
-    // --- KEYBOARD SHORTCUTS ---
-    document.addEventListener("keydown", e => {
-        if (e.key === "Escape") {
-            closeItemModal();
-            closeDrawerIfOpen();
+            done();
         }
     });
 
-    // --- INIT ---
-    document.addEventListener("DOMContentLoaded", () => {
-        buildMaterialIndex();
-        loadSavedState();
-        applyEventTheme(activeEvent);
-        renderHero();
+    /* =================================================================
+       CROSS-DEVICE PROGRESS TRANSFER (PT2: URL-SAFE BASE64 CODEC)
+       Encodes goals (q), checkoffs (c), and owned bag stock (o).
+       ================================================================= */
+    const validItemIds = new Set(allItems.map(i => i.id));
+    const syncCard = document.getElementById("syncTransferCard");
+    const copySyncBtn = document.getElementById("copySyncCodeBtn");
+    const copySyncLabel = document.getElementById("copySyncCodeLabel");
+    const toggleImportBtn = document.getElementById("toggleImportBtn");
+    const syncCodeInput = document.getElementById("syncCodeInput");
+    const applySyncBtn = document.getElementById("applySyncCodeBtn");
+    const syncFeedback = document.getElementById("syncFeedback");
 
-        const furnBtn = document.getElementById("subTabFurniture");
-        const petsBtn = document.getElementById("subTabPets");
-        if (furnBtn) furnBtn.textContent = `🔨 ${activeEvent.workshopTitle}`;
-        if (petsBtn) petsBtn.textContent = `🐾 ${activeEvent.petWorkshopTitle}`;
+    function compactPositiveMap(obj) {
+        const out = {};
+        Object.entries(obj || {}).forEach(([k, v]) => {
+            const n = Math.max(0, parseInt(v, 10) || 0);
+            if (n > 0) out[k] = n;
+        });
+        return out;
+    }
 
-        renderCalculatorGrid();
-        renderChecklist();
-        renderBottomSheet(false);
+    function utf8ToBase64Url(str) {
+        const bytes = new TextEncoder().encode(str);
+        let bin = "";
+        bytes.forEach(b => { bin += String.fromCharCode(b); });
+        return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    }
 
-        const hasSavedWork = getAllActiveCraftables().some(i => (quantities[i.id] || 0) > 0 || (completedCrafts[i.id] || 0) > 0);
-        switchTab(hasSavedWork ? "checklistTab" : "calculatorTab");
+    function base64UrlToUtf8(b64) {
+        const norm = b64.replace(/-/g, "+").replace(/_/g, "/");
+        const pad = norm.length % 4 === 0 ? "" : "=".repeat(4 - (norm.length % 4));
+        const bin = atob(norm + pad);
+        const bytes = Uint8Array.from(bin, ch => ch.charCodeAt(0));
+        return new TextDecoder().decode(bytes);
+    }
 
-        // Refresh countdown + ETA every 60s
-        setInterval(() => {
-            updateHeroCountdown();
-            renderBottomSheet(false);
-        }, 60000);
+    function exportSaveCode() {
+        const payload = {
+            v: 2,
+            e: activeEvent.id,
+            q: compactPositiveMap(state.quantities),
+            c: compactPositiveMap(state.completed),
+            o: compactPositiveMap(state.owned)
+        };
+        return `PT2:${utf8ToBase64Url(JSON.stringify(payload))}`;
+    }
+
+    function parseSaveCode(rawInput) {
+        const trimmed = String(rawInput || "").trim();
+        if (!trimmed) return { empty: true };
+        try {
+            let jsonText = trimmed;
+            if (trimmed.toUpperCase().startsWith("PT2:")) {
+                jsonText = base64UrlToUtf8(trimmed.slice(4).replace(/\s+/g, ""));
+            }
+            const parsed = JSON.parse(jsonText);
+            if (!parsed || typeof parsed !== "object") {
+                return { error: "Unrecognized save code format." };
+            }
+            if (parsed.e && parsed.e !== activeEvent.id) {
+                return { error: `This code is for "${parsed.e}", not ${activeEvent.name}.` };
+            }
+
+            const nextQ = {};
+            const nextC = {};
+            const nextO = {};
+
+            Object.entries(parsed.q || {}).forEach(([id, val]) => {
+                if (!validItemIds.has(id)) return;
+                const n = Math.max(0, parseInt(val, 10) || 0);
+                if (n > 0) nextQ[id] = n;
+            });
+            Object.entries(parsed.c || {}).forEach(([id, val]) => {
+                if (!validItemIds.has(id)) return;
+                const cap = nextQ[id] || 0;
+                const n = Math.min(cap, Math.max(0, parseInt(val, 10) || 0));
+                if (n > 0) nextC[id] = n;
+            });
+            Object.entries(parsed.o || {}).forEach(([mat, val]) => {
+                if (typeof mat !== "string" || !mat.trim()) return;
+                const n = Math.max(0, parseInt(val, 10) || 0);
+                if (n > 0) nextO[mat] = n;
+            });
+
+            const goalTotal = Object.values(nextQ).reduce((a, b) => a + b, 0);
+            const doneTotal = Object.values(nextC).reduce((a, b) => a + b, 0);
+            const ownedTypes = Object.keys(nextO).length;
+
+            return {
+                ok: true,
+                quantities: nextQ,
+                completed: nextC,
+                owned: nextO,
+                summary: `${goalTotal} planned · ${doneTotal} crafted · ${ownedTypes} owned ${ownedTypes === 1 ? "material" : "materials"}`
+            };
+        } catch {
+            return { error: "Invalid save code — make sure you copied the full PT2:... string." };
+        }
+    }
+
+    let pendingParsedImport = null;
+
+    function updateImportPreview() {
+        const res = parseSaveCode(syncCodeInput.value);
+        if (res.empty) {
+            pendingParsedImport = null;
+            syncFeedback.className = "sync-feedback tabular";
+            syncFeedback.textContent = "";
+            applySyncBtn.disabled = true;
+            applySyncBtn.style.opacity = "0.5";
+            return;
+        }
+        if (res.error) {
+            pendingParsedImport = null;
+            syncFeedback.className = "sync-feedback is-error";
+            syncFeedback.textContent = res.error;
+            applySyncBtn.disabled = true;
+            applySyncBtn.style.opacity = "0.5";
+            return;
+        }
+        pendingParsedImport = res;
+        syncFeedback.className = "sync-feedback is-valid tabular";
+        syncFeedback.textContent = `Ready to import: ${res.summary}`;
+        applySyncBtn.disabled = false;
+        applySyncBtn.style.opacity = "1";
+    }
+
+    function setImportOpen(open) {
+        syncCard.classList.toggle("is-open", open);
+        toggleImportBtn.setAttribute("aria-expanded", String(open));
+        if (open) {
+            setTimeout(() => syncCodeInput.focus(), 140);
+        } else {
+            syncCodeInput.value = "";
+            updateImportPreview();
+        }
+    }
+
+    copySyncBtn.addEventListener("click", () => {
+        const code = exportSaveCode();
+        const markCopied = () => {
+            copySyncBtn.classList.add("copied");
+            copySyncLabel.textContent = "Copied!";
+            showToast("Save code copied — paste it on your other device");
+            setTimeout(() => {
+                copySyncBtn.classList.remove("copied");
+                copySyncLabel.textContent = "Copy Code";
+            }, 1800);
+        };
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(code).then(markCopied).catch(() => {
+                setImportOpen(true);
+                syncCodeInput.value = code;
+                syncCodeInput.select();
+                markCopied();
+            });
+        } else {
+            setImportOpen(true);
+            syncCodeInput.value = code;
+            syncCodeInput.select();
+            markCopied();
+        }
     });
+
+    toggleImportBtn.addEventListener("click", () => {
+        setImportOpen(!syncCard.classList.contains("is-open"));
+    });
+
+    syncCodeInput.addEventListener("input", updateImportPreview);
+    syncCodeInput.addEventListener("keydown", e => {
+        if (e.key === "Enter" && pendingParsedImport) {
+            e.preventDefault();
+            applySyncBtn.click();
+        }
+    });
+
+    applySyncBtn.addEventListener("click", () => {
+        if (!pendingParsedImport) return;
+        const snapQ = { ...state.quantities };
+        const snapC = { ...state.completed };
+        const snapO = { ...state.owned };
+        const imported = pendingParsedImport;
+
+        state.quantities = imported.quantities;
+        state.completed = imported.completed;
+        state.owned = imported.owned;
+        hasCelebratedCompletion = false;
+        syncAll();
+        setImportOpen(false);
+
+        showToast(`Imported progress (${imported.summary})`, () => {
+            state.quantities = snapQ;
+            state.completed = snapC;
+            state.owned = snapO;
+            syncAll();
+        });
+    });
+
+    // Sidebar shortcut jumps cleanly to Checklist -> Transfer Progress -> Import open
+    document.getElementById("drawerTransferBtn").addEventListener("click", () => {
+        closeOverlays();
+        switchTab("checklist");
+        setImportOpen(true);
+        setTimeout(() => {
+            syncCard.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 160);
+    });
+
+    /* =================================================================
+       IN-GAME BGM JUKEBOX (Loaded from js/bgm_catalog.js)
+       Lazy-loaded (preload="none"), smooth fade-in/out, MediaSession API.
+       Defaults to activeEvent.bgmId -> Kaia Plaza (Day) fallback.
+       ================================================================= */
+    const BGM_TRACKS = typeof PT_BGM_TRACKS !== "undefined" && Array.isArray(PT_BGM_TRACKS) ? PT_BGM_TRACKS : [];
+
+    const BGM_VOL_KEY = "pt2_bgm_volume";
+    const BGM_TRACK_KEY = "pt2_bgm_track";
+
+    const bgmAudio = document.getElementById("bgmAudio");
+    const bgmPill = document.getElementById("bgmPill");
+    const bgmPlayToggle = document.getElementById("bgmPlayToggle");
+    const bgmPillLabel = document.getElementById("bgmPillLabel");
+    const bgmMenuToggle = document.getElementById("bgmMenuToggle");
+    const bgmPopover = document.getElementById("bgmPopover");
+    const bgmNowCat = document.getElementById("bgmNowCat");
+    const bgmNowTitle = document.getElementById("bgmNowTitle");
+    const bgmPopPlayBtn = document.getElementById("bgmPopPlayBtn");
+    const bgmPopPlayIcon = document.getElementById("bgmPopPlayIcon");
+    const bgmVolSlider = document.getElementById("bgmVolSlider");
+    const bgmVolPct = document.getElementById("bgmVolPct");
+    const bgmMuteBtn = document.getElementById("bgmMuteBtn");
+    const bgmTrackList = document.getElementById("bgmTrackList");
+
+    const defaultTrack =
+        BGM_TRACKS.find(t => (activeEvent.bgmId && t.id === activeEvent.bgmId) || t.eventId === activeEvent.id) ||
+        BGM_TRACKS.find(t => t.isMainDefault) ||
+        BGM_TRACKS[0] ||
+        null;
+
+    if (!defaultTrack && bgmPill) {
+        bgmPill.style.display = "none";
+    }
+
+    const savedTrackId = localStorage.getItem(BGM_TRACK_KEY);
+    let currentTrack = BGM_TRACKS.find(t => t.id === savedTrackId) || defaultTrack;
+    let bgmCategoryFilter = "all";
+    let bgmVolume = Math.max(0, Math.min(1, parseFloat(localStorage.getItem(BGM_VOL_KEY) || "0.35")));
+    let prevVolumeBeforeMute = bgmVolume > 0 ? bgmVolume : 0.35;
+    let isBgmPlaying = false;
+    let fadeRaf = null;
+
+    function fadeAudioTo(targetVol, durationMs, onComplete) {
+        if (fadeRaf) cancelAnimationFrame(fadeRaf);
+        const startVol = bgmAudio.volume;
+        const startTime = performance.now();
+        function step(now) {
+            const t = Math.min(1, (now - startTime) / Math.max(1, durationMs));
+            const eased = 1 - Math.pow(1 - t, 2);
+            bgmAudio.volume = Math.max(0, Math.min(1, startVol + (targetVol - startVol) * eased));
+            if (t < 1) {
+                fadeRaf = requestAnimationFrame(step);
+            } else {
+                fadeRaf = null;
+                if (onComplete) onComplete();
+            }
+        }
+        fadeRaf = requestAnimationFrame(step);
+    }
+
+    function updateMediaSession() {
+        if (!("mediaSession" in navigator) || !currentTrack) return;
+        try {
+            const artSrc = activeEvent.appIcon512 || "apple-touch-icon.png";
+            navigator.mediaSession.metadata = new MediaMetadata({
+                title: currentTrack.title,
+                artist: "Play Together",
+                album: currentTrack.badge,
+                artwork: [{ src: artSrc, sizes: "512x512", type: "image/png" }]
+            });
+            navigator.mediaSession.setActionHandler("play", () => startBgm());
+            navigator.mediaSession.setActionHandler("pause", () => pauseBgm());
+            navigator.mediaSession.setActionHandler("previoustrack", () => stepBgmTrack(-1));
+            navigator.mediaSession.setActionHandler("nexttrack", () => stepBgmTrack(1));
+        } catch {}
+    }
+
+    function renderBgmUI() {
+        if (!currentTrack) return;
+        bgmPill.classList.toggle("is-playing", isBgmPlaying);
+        bgmPlayToggle.setAttribute("aria-pressed", String(isBgmPlaying));
+        bgmPlayToggle.setAttribute("aria-label", isBgmPlaying ? `Pause ${currentTrack.title}` : `Play ${currentTrack.title}`);
+        bgmPillLabel.textContent = isBgmPlaying ? currentTrack.title : "BGM";
+
+        bgmNowCat.textContent = currentTrack.badge;
+        bgmNowTitle.textContent = currentTrack.title;
+        bgmPopPlayIcon.innerHTML = isBgmPlaying
+            ? `<rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect>`
+            : `<polygon points="6 4 20 12 6 20 6 4"></polygon>`;
+
+        const pct = Math.round(bgmVolume * 100);
+        bgmVolSlider.value = String(pct);
+        bgmVolPct.textContent = `${pct}%`;
+
+        const filtered = bgmCategoryFilter === "all"
+            ? BGM_TRACKS
+            : BGM_TRACKS.filter(t => t.category === bgmCategoryFilter);
+
+        bgmTrackList.innerHTML = filtered.map(t => {
+            const selected = t.id === currentTrack.id;
+            return `
+                <button type="button" class="bgm-track-item ${selected ? "is-selected" : ""}" data-bgm-id="${esc(t.id)}">
+                    <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(t.title)}</span>
+                    <span class="bgm-track-tag">${selected && isBgmPlaying ? "Playing" : esc(t.badge)}</span>
+                </button>
+            `;
+        }).join("");
+    }
+
+    function startBgm() {
+        if (!currentTrack) return;
+        if (bgmAudio.getAttribute("data-loaded-src") !== currentTrack.src) {
+            bgmAudio.src = currentTrack.src;
+            bgmAudio.setAttribute("data-loaded-src", currentTrack.src);
+        }
+        bgmAudio.volume = 0;
+        const playPromise = bgmAudio.play();
+        isBgmPlaying = true;
+        updateMediaSession();
+        renderBgmUI();
+        if (playPromise && typeof playPromise.then === "function") {
+            playPromise.then(() => {
+                fadeAudioTo(bgmVolume, 350);
+            }).catch(() => {
+                isBgmPlaying = false;
+                renderBgmUI();
+            });
+        } else {
+            fadeAudioTo(bgmVolume, 350);
+        }
+    }
+
+    function pauseBgm() {
+        isBgmPlaying = false;
+        renderBgmUI();
+        fadeAudioTo(0, 220, () => {
+            if (!isBgmPlaying) bgmAudio.pause();
+        });
+    }
+
+    function selectBgmTrack(trackId, autoStart = true) {
+        const found = BGM_TRACKS.find(t => t.id === trackId);
+        if (!found) return;
+        const wasSame = found.id === currentTrack.id;
+        currentTrack = found;
+        try { localStorage.setItem(BGM_TRACK_KEY, found.id); } catch {}
+
+        if (wasSame && autoStart) {
+            if (isBgmPlaying) pauseBgm();
+            else startBgm();
+            return;
+        }
+
+        if (autoStart || isBgmPlaying) {
+            fadeAudioTo(0, 140, () => {
+                bgmAudio.pause();
+                startBgm();
+            });
+        } else {
+            renderBgmUI();
+        }
+    }
+
+    function stepBgmTrack(delta) {
+        const idx = BGM_TRACKS.findIndex(t => t.id === currentTrack.id);
+        const next = BGM_TRACKS[(idx + delta + BGM_TRACKS.length) % BGM_TRACKS.length];
+        selectBgmTrack(next.id, true);
+    }
+
+    function setBgmPopoverOpen(open) {
+        bgmPopover.classList.toggle("open", open);
+        bgmPill.classList.toggle("menu-open", open);
+        bgmMenuToggle.setAttribute("aria-expanded", String(open));
+    }
+
+    bgmPlayToggle.addEventListener("click", () => {
+        if (isBgmPlaying) pauseBgm();
+        else startBgm();
+    });
+    bgmPopPlayBtn.addEventListener("click", () => {
+        if (isBgmPlaying) pauseBgm();
+        else startBgm();
+    });
+    document.getElementById("bgmPrevBtn").addEventListener("click", () => stepBgmTrack(-1));
+    document.getElementById("bgmNextBtn").addEventListener("click", () => stepBgmTrack(1));
+
+    bgmMenuToggle.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setBgmPopoverOpen(!bgmPopover.classList.contains("open"));
+    });
+
+    document.addEventListener("click", (e) => {
+        if (bgmPopover.classList.contains("open") && !e.target.closest(".nav-right")) {
+            setBgmPopoverOpen(false);
+        }
+    });
+    document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && bgmPopover.classList.contains("open")) {
+            setBgmPopoverOpen(false);
+        }
+    });
+
+    bgmVolSlider.addEventListener("input", () => {
+        bgmVolume = Math.max(0, Math.min(1, Number(bgmVolSlider.value) / 100));
+        if (bgmVolume > 0) prevVolumeBeforeMute = bgmVolume;
+        if (isBgmPlaying) bgmAudio.volume = bgmVolume;
+        bgmVolPct.textContent = `${Math.round(bgmVolume * 100)}%`;
+        try { localStorage.setItem(BGM_VOL_KEY, String(bgmVolume)); } catch {}
+    });
+
+    bgmMuteBtn.addEventListener("click", () => {
+        if (bgmVolume > 0) {
+            prevVolumeBeforeMute = bgmVolume;
+            bgmVolume = 0;
+        } else {
+            bgmVolume = prevVolumeBeforeMute || 0.35;
+        }
+        if (isBgmPlaying) bgmAudio.volume = bgmVolume;
+        try { localStorage.setItem(BGM_VOL_KEY, String(bgmVolume)); } catch {}
+        renderBgmUI();
+    });
+
+    document.getElementById("bgmFilterRow").addEventListener("click", (e) => {
+        const chip = e.target.closest("[data-bgm-cat]");
+        if (!chip) return;
+        bgmCategoryFilter = chip.dataset.bgmCat;
+        document.querySelectorAll("[data-bgm-cat]").forEach(c => c.classList.toggle("active", c === chip));
+        renderBgmUI();
+    });
+
+    bgmTrackList.addEventListener("click", (e) => {
+        const item = e.target.closest("[data-bgm-id]");
+        if (item) selectBgmTrack(item.dataset.bgmId, true);
+    });
+
+    bgmAudio.addEventListener("error", () => {
+        const fallback = BGM_TRACKS.find(t => t.isMainDefault);
+        if (fallback && currentTrack.id !== fallback.id) {
+            currentTrack = fallback;
+            startBgm();
+        } else {
+            isBgmPlaying = false;
+            renderBgmUI();
+        }
+    });
+
+    renderBgmUI();
+
+    // Init active event metadata dynamically from event_registry.js
+    const heroArtImg = document.getElementById("heroArtImg");
+    const heroPatchLink = document.getElementById("heroPatchLink");
+    if (heroArtImg && activeEvent.heroImage) {
+        heroArtImg.src = activeEvent.heroImage;
+        heroArtImg.alt = `${activeEvent.name} Key Art`;
+        if (activeEvent.heroPosition) heroArtImg.style.objectPosition = activeEvent.heroPosition;
+    }
+    if (heroPatchLink && activeEvent.patchNotesUrl) {
+        heroPatchLink.href = activeEvent.patchNotesUrl;
+    }
+    document.getElementById("heroTitle").textContent = activeEvent.name;
+    if (activeEvent.tagline) document.getElementById("heroSub").textContent = activeEvent.tagline;
+    document.getElementById("workshopFurnLabel").textContent = activeEvent.workshopTitle;
+    document.getElementById("workshopPetLabel").textContent = activeEvent.petWorkshopTitle;
+    updateCountdown();
+    setInterval(() => { updateCountdown(); renderDockAndBadge(); }, 60000);
+    syncAll();
+
+    function syncPillsInitial() {
+        const activeNav = primaryRail.querySelector(".pill-nav-btn.active");
+        const activeSub = workshopRail.querySelector(".sub-pill-btn.active");
+        if (activeNav) primaryPill.positionTo(activeNav, false);
+        if (activeSub) workshopPill.positionTo(activeSub, false);
+    }
+    syncPillsInitial();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(syncPillsInitial);
+    window.addEventListener("load", syncPillsInitial);
 })();

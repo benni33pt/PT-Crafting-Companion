@@ -16,7 +16,10 @@ const PT_EVENTS = [
         petWorkshopTitle: "Mouse Workshop",
         tagline: "Gather wind-up toys, excavation relics, and Music Box Wind-Up Keys to restore the village.",
         heroImage: "Images/MusicBoxVillage/MusicBoxVillage.png",
-        heroPosition: "center 25%",
+        heroPosition: "center 62%",
+        heroCompactPosition: "center 56%",
+        bgmId: "music_box_village",
+        appIcon512: "Images/MusicBoxVillage/app-icon-512.png",
         statusLabel: "Active Seasonal Event",
         // Official event end: December 27, 2026 at 23:59 UTC (Notice #8586)
         endUtcISO: "2026-12-27T23:59:59Z",

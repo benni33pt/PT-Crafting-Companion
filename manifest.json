@@ -1,0 +1,23 @@
+{
+  "name": "PlayTogether Companion",
+  "short_name": "PT Companion",
+  "description": "Play Together crafting calculator, checklist, material tracker, and overworld BGM jukebox.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0A0812",
+  "theme_color": "#0A0812",
+  "icons": [
+    {
+      "src": "Images/MusicBoxVillage/app-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "Images/MusicBoxVillage/app-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

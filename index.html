@@ -3,208 +3,418 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>PlayTogether Companion 2.0 — Music Box Village</title>
+    <title>PlayTogether Companion — Music Box Village</title>
 
+    <!-- iOS & Android Home Screen App Icons (Cropped Event Hero Art) -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="PT Companion">
     <meta name="application-name" content="PT Companion">
-    <meta name="theme-color" content="#0E0B14">
-    <link rel="apple-touch-icon" href="apple-touch-icon.png">
-    <link rel="icon" type="image/png" sizes="180x180" href="apple-touch-icon.png">
+    <meta name="theme-color" content="#0A0812">
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" sizes="180x180" href="Images/MusicBoxVillage/app-icon-180.png">
+    <link rel="icon" type="image/png" sizes="32x32" href="Images/MusicBoxVillage/app-icon-32.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="Images/MusicBoxVillage/app-icon-192.png">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/styles.css?v=2.0.2">
+    <link rel="stylesheet" href="css/styles.css?v=3.0.0">
 </head>
 <body>
-    <div class="ambient-backdrop" aria-hidden="true"></div>
-    <canvas id="confettiCanvas" style="position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 9999;"></canvas>
+    <div class="ambient-stage" aria-hidden="true">
+        <div class="ambient-orb orb-rose"></div>
+        <div class="ambient-orb orb-gold"></div>
+        <div class="ambient-orb orb-violet"></div>
+    </div>
+    <canvas id="confettiCanvas"></canvas>
 
-    <div class="app-shell">
-        <!-- Sticky Top Navigation -->
-        <header class="top-nav">
-            <button type="button" class="icon-btn" aria-label="Open menu" onclick="toggleDrawer()">☰</button>
-
-            <div class="brand-pill">
-                <span>PT Companion</span>
-                <span class="brand-version">2.0</span>
+    <!-- Floating Liquid-Glass Sliding Pill Navigation -->
+    <header class="nav-shell">
+        <div class="nav-bar-inner">
+            <div class="nav-left">
+                <button type="button" class="glass-icon-btn" id="drawerOpenBtn" aria-label="Open navigation hub">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true">
+                        <line x1="4" y1="7" x2="20" y2="7"></line>
+                        <line x1="4" y1="12" x2="16" y2="12"></line>
+                        <line x1="4" y1="17" x2="20" y2="17"></line>
+                    </svg>
+                </button>
+                <div class="brand-chip">
+                    <img src="Images/MusicBoxVillage/app-icon-180.png" alt="" class="brand-mark">
+                    <span class="brand-name">PT Companion</span>
+                </div>
             </div>
 
-            <nav class="nav-tabs" id="navTabs" aria-label="Primary tabs">
-                <button type="button" class="tab-btn active" data-tab="calculatorTab" onclick="switchTab('calculatorTab')">Calculator</button>
-                <button type="button" class="tab-btn" data-tab="checklistTab" onclick="switchTab('checklistTab')">
-                    Checklist <span class="tab-count-badge" id="checklistNavBadge" style="display:none;">0</span>
-                </button>
-                <button type="button" class="tab-btn" data-tab="statsTab" onclick="switchTab('statsTab')">Stats</button>
-                <button type="button" class="tab-btn" data-tab="materialsLoreTab" onclick="switchTab('materialsLoreTab')">Materials &amp; Lore</button>
-            </nav>
-        </header>
+            <!-- Centered Liquid-Glass Tap Pill Glide Rail -->
+            <nav class="pill-nav-rail" id="primaryPillRail" role="tablist" aria-label="Primary sections">
+                <div class="pill-hover-track" id="primaryHoverPill" aria-hidden="true"></div>
+                <div class="pill-active-indicator" id="primaryActivePill" aria-hidden="true"></div>
 
-        <!-- Dynamic Event Hero -->
-        <section class="hero-wrapper">
-            <div class="hero-card">
-                <img id="heroBgImg" class="hero-bg-img" src="Images/MusicBoxVillage/MusicBoxVillage.png" alt="Music Box Village Key Art">
-                <div class="hero-scrim"></div>
-                <div class="hero-inner">
-                    <div class="hero-top-row">
-                        <span class="hero-badge" id="heroBadge">
-                            <span class="hero-badge-dot"></span>
-                            <span id="heroBadgeText">Loading timer...</span>
-                        </span>
-                        <a
-                            id="heroPatchLink"
-                            class="hero-patch-link"
-                            href="https://notice.haegin.kr/article/8586/English"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                        >📢 Patch Notes ↗</a>
-                    </div>
-                    <div>
-                        <h1 class="hero-title" id="heroTitle">Music Box Village</h1>
-                        <p class="hero-subtitle" id="heroSubtitle"></p>
-                    </div>
-                    <div id="heroProgressSlot"></div>
+                <button type="button" role="tab" id="tab-calculator" aria-selected="true" aria-controls="panel-calculator" class="pill-nav-btn active" data-tab="calculator">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="4" y="3" width="16" height="18" rx="3"></rect>
+                        <line x1="8" y1="8" x2="16" y2="8"></line>
+                        <line x1="8" y1="13" x2="10" y2="13"></line>
+                        <line x1="14" y1="13" x2="16" y2="13"></line>
+                        <line x1="8" y1="17" x2="10" y2="17"></line>
+                        <line x1="14" y1="17" x2="16" y2="17"></line>
+                    </svg>
+                    <span>Calculator</span>
+                </button>
+
+                <button type="button" role="tab" id="tab-checklist" aria-selected="false" aria-controls="panel-checklist" class="pill-nav-btn" data-tab="checklist">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M9 11l2 2 4-4"></path>
+                        <rect x="4" y="4" width="16" height="16" rx="4"></rect>
+                    </svg>
+                    <span>Checklist</span>
+                    <span class="pill-count-badge tabular" id="navChecklistCount" style="display:none;">0</span>
+                </button>
+
+                <button type="button" role="tab" id="tab-stats" aria-selected="false" aria-controls="panel-stats" class="pill-nav-btn" data-tab="stats">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4 19h16"></path>
+                        <rect x="6" y="11" width="3" height="8" rx="1"></rect>
+                        <rect x="11" y="7" width="3" height="12" rx="1"></rect>
+                        <rect x="16" y="4" width="3" height="15" rx="1"></rect>
+                    </svg>
+                    <span>Stats</span>
+                </button>
+
+                <button type="button" role="tab" id="tab-lore" aria-selected="false" aria-controls="panel-lore" class="pill-nav-btn" data-tab="lore">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H12v16H6.5A2.5 2.5 0 0 1 4 17.5v-11Z"></path>
+                        <path d="M20 6.5A2.5 2.5 0 0 0 17.5 4H12v16h5.5a2.5 2.5 0 0 0 2.5-2.5v-11Z"></path>
+                    </svg>
+                    <span>Materials &amp; Lore</span>
+                </button>
+            </nav>
+
+            <!-- Top-Right Liquid-Glass BGM Pill & Origin-Aware Jukebox -->
+            <div class="nav-right">
+                <div class="bgm-pill" id="bgmPill">
+                    <button type="button" class="bgm-play-btn" id="bgmPlayToggle" aria-label="Play background music" aria-pressed="false">
+                        <span class="bgm-eq" aria-hidden="true"><span></span><span></span><span></span></span>
+                        <span class="bgm-pill-track" id="bgmPillLabel">BGM</span>
+                    </button>
+                    <button type="button" class="bgm-menu-btn" id="bgmMenuToggle" aria-label="Open BGM tracklist and volume" aria-expanded="false" aria-controls="bgmPopover">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </button>
                 </div>
+
+                <div class="bgm-popover" id="bgmPopover" role="dialog" aria-label="Background music player">
+                    <div class="bgm-now-card">
+                        <div class="bgm-now-meta">
+                            <div class="bgm-now-cat" id="bgmNowCat">Active Event</div>
+                            <div class="bgm-now-title" id="bgmNowTitle">Music Box Village</div>
+                        </div>
+                        <div class="bgm-transport">
+                            <button type="button" class="bgm-ctrl-btn" id="bgmPrevBtn" aria-label="Previous track">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"></polygon><line x1="5" y1="19" x2="5" y2="5"></line></svg>
+                            </button>
+                            <button type="button" class="bgm-ctrl-btn primary" id="bgmPopPlayBtn" aria-label="Play or pause music">
+                                <svg id="bgmPopPlayIcon" width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"></polygon></svg>
+                            </button>
+                            <button type="button" class="bgm-ctrl-btn" id="bgmNextBtn" aria-label="Next track">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" y1="5" x2="19" y2="19"></line></svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bgm-vol-row">
+                        <button type="button" class="bgm-ctrl-btn" id="bgmMuteBtn" aria-label="Mute or unmute" style="width:28px; height:28px;">
+                            <svg id="bgmVolIcon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                                <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                                <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                            </svg>
+                        </button>
+                        <input type="range" id="bgmVolSlider" class="bgm-vol-slider" min="0" max="100" value="35" aria-label="Music volume">
+                        <span id="bgmVolPct" class="tabular" style="font-size:0.74rem; font-weight:700; color:var(--text-muted); min-width:34px; text-align:right;">35%</span>
+                    </div>
+
+                    <div class="bgm-filter-row" id="bgmFilterRow" role="tablist" aria-label="Filter BGM category">
+                        <button type="button" class="bgm-filter-chip active" data-bgm-cat="all">All</button>
+                        <button type="button" class="bgm-filter-chip" data-bgm-cat="overworld">Overworld</button>
+                        <button type="button" class="bgm-filter-chip" data-bgm-cat="event">Events</button>
+                    </div>
+
+                    <div class="bgm-track-list" id="bgmTrackList"></div>
+                </div>
+            </div>
+            <audio id="bgmAudio" loop preload="none"></audio>
+        </div>
+    </header>
+
+    <main class="workspace-wrap">
+        <!-- Adaptive Event Hero (Full on Calculator, Compact on Other Tabs) -->
+        <section class="hero-card" id="eventHeroCard" aria-label="Active seasonal event">
+            <img class="hero-art-img" id="heroArtImg" src="Images/MusicBoxVillage/MusicBoxVillage.png" alt="Music Box Village Key Art">
+            <div class="hero-scrim"></div>
+            <div class="hero-top">
+                <span class="live-pill" id="eventCountdownPill">
+                    <span class="live-dot"></span>
+                    <span id="eventCountdown" class="tabular">Loading timer...</span>
+                </span>
+                <a class="patch-pill" id="heroPatchLink" href="https://notice.haegin.kr/article/8586/English" target="_blank" rel="noopener noreferrer">
+                    <span>Patch Notes</span>
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M7 17L17 7"></path>
+                        <path d="M8 7h9v9"></path>
+                    </svg>
+                </a>
+            </div>
+            <div class="hero-bottom">
+                <h1 class="hero-title" id="heroTitle">Music Box Village</h1>
+                <p class="hero-sub" id="heroSub">Gather wind-up toys, excavation relics, and Music Box Wind-Up Keys to restore the village.</p>
             </div>
         </section>
 
-        <!-- Active Event Workspace -->
-        <main class="main-container" id="activeWorkspace">
-            <!-- Calculator Tab -->
-            <section id="calculatorTab" class="tab-panel active">
-                <div class="toolbar-stack">
-                    <div class="toolbar-row">
-                        <div class="segmented-control" role="tablist" aria-label="Workshop category">
-                            <button type="button" role="tab" aria-selected="true" class="seg-btn active-furniture" id="subTabFurniture" onclick="switchCategory('furniture')">🔨 Music Box Workshop</button>
-                            <button type="button" role="tab" aria-selected="false" class="seg-btn" id="subTabPets" onclick="switchCategory('pets')">🐾 Mouse Workshop</button>
-                        </div>
-                    </div>
-
-                    <div class="quick-actions-row">
-                        <div class="quick-pills-group">
-                            <button type="button" class="action-pill primary" onclick="addOneOfEach()">+1 All</button>
-                            <button type="button" class="action-pill" id="filterSelectedBtn" aria-pressed="false" onclick="toggleSelectedFilter()">Selected Only</button>
-                        </div>
-                        <select class="sort-select" aria-label="Sort items" onchange="setSortOrder(this.value)">
-                            <option value="default">Sort: Default</option>
-                            <option value="shortest">Sort: Shortest Time</option>
-                            <option value="longest">Sort: Longest Time</option>
-                            <option value="currency">Sort: Most Keys</option>
-                        </select>
-                    </div>
+        <!-- TAB 1: CALCULATOR -->
+        <section id="panel-calculator" class="tab-panel active" role="tabpanel" aria-labelledby="tab-calculator">
+            <div class="toolbar-bar">
+                <div class="sub-pill-rail" id="workshopPillRail" role="tablist" aria-label="Workshop filter">
+                    <div class="sub-pill-slider" id="workshopActivePill" aria-hidden="true"></div>
+                    <button type="button" role="tab" aria-selected="true" class="sub-pill-btn active" data-cat="furniture">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"></path>
+                        </svg>
+                        <span id="workshopFurnLabel">Music Box Workshop</span>
+                        <span class="sub-pill-count tabular" id="furnitureCountBadge">0</span>
+                    </button>
+                    <button type="button" role="tab" aria-selected="false" class="sub-pill-btn" data-cat="pets">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="11" cy="4" r="2"></circle>
+                            <circle cx="18" cy="8" r="2"></circle>
+                            <circle cx="20" cy="16" r="2"></circle>
+                            <path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.045Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z"></path>
+                        </svg>
+                        <span id="workshopPetLabel">Mouse Workshop</span>
+                        <span class="sub-pill-count tabular" id="petsCountBadge">0</span>
+                    </button>
                 </div>
 
-                <div class="items-grid" id="calculatorGrid"></div>
+                <div class="toolbar-controls">
+                    <div class="search-pill-wrap">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="11" cy="11" r="7"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                        <input type="search" id="itemSearchInput" class="search-pill-input" placeholder="Filter items or mats..." aria-label="Filter items">
+                    </div>
 
-                <button type="button" class="reset-btn" onclick="resetEventProgress()">⚠️ Reset Event Quantities &amp; Progress</button>
-            </section>
+                    <button type="button" class="action-chip primary" id="addAllBtn">+1 All</button>
+                    <button type="button" class="action-chip" id="selectedOnlyBtn" aria-pressed="false">Selected Only</button>
 
-            <!-- Grouped Checklist Tab -->
-            <section id="checklistTab" class="tab-panel">
-                <div id="checklistContainer"></div>
-            </section>
-
-            <!-- Lifetime Stats Tab -->
-            <section id="statsTab" class="tab-panel">
-                <div class="stats-kpi-strip" id="statsKpiStrip"></div>
-                <div class="stats-grid" id="statsGrid"></div>
-            </section>
-
-            <!-- Materials & Lore Tab -->
-            <section id="materialsLoreTab" class="tab-panel">
-                <div class="catalog-grid" id="materialsLoreGrid"></div>
-            </section>
-        </main>
-    </div>
-
-    <!-- Floating Glass Bottom Sheet (Materials Dock) -->
-    <aside class="bottom-sheet" id="bottomSheet" aria-label="Required materials summary">
-        <div
-            class="sheet-header"
-            role="button"
-            tabindex="0"
-            aria-label="Toggle materials sheet"
-            onclick="toggleSheet()"
-            onkeydown="handleCardKey(event, toggleSheet)"
-        >
-            <div class="drag-handle"></div>
-            <div class="sheet-summary-row">
-                <div class="sheet-metrics">
-                    <span class="metric-time" id="dockTime">⏱ 0m</span>
-                    <span class="metric-divider">·</span>
-                    <span class="metric-items" id="dockItems">0 Items</span>
-                    <span class="metric-currency-pill" id="dockCurrencyPill" style="display:none;"></span>
+                    <select id="sortSelect" class="sort-pill" aria-label="Sort items">
+                        <option value="default">Sort: Default</option>
+                        <option value="shortest">Sort: Shortest Time</option>
+                        <option value="longest">Sort: Longest Time</option>
+                        <option value="keys">Sort: Most Keys</option>
+                    </select>
                 </div>
-                <span class="sheet-toggle-pill" id="sheetToggleLabel">Materials ▴</span>
             </div>
+
+            <div class="items-grid" id="calculatorGrid"></div>
+
+            <div class="reset-event-wrap">
+                <button type="button" class="reset-event-btn" id="resetEventBtn">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                        <path d="M3 3v5h5"></path>
+                    </svg>
+                    <span>Reset Event Quantities &amp; Progress</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- TAB 2: CHECKLIST (Exclusive Progress Bar + Checkmark Draw + Cross-Device Transfer) -->
+        <section id="panel-checklist" class="tab-panel" role="tabpanel" aria-labelledby="tab-checklist">
+            <div class="progress-card" id="checklistProgressCard" style="display:none;">
+                <div class="progress-top">
+                    <div class="progress-heading">
+                        <h2 class="progress-title">Project Progress</h2>
+                        <span class="progress-sub tabular" id="progressRatioText">0 / 0 crafted</span>
+                    </div>
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <span class="tabular" id="progressPctText" style="font-family:var(--font-display); font-size:1.15rem; font-weight:700; color:var(--accent-mint);">0%</span>
+                        <span class="check-draw-btn" id="allDoneCheckBadge" aria-hidden="true" style="width:30px; height:30px; pointer-events:none; display:none;">
+                            <svg class="check-draw-svg" viewBox="0 0 36 36" style="width:28px; height:28px;">
+                                <circle class="check-ring-track" cx="18" cy="18" r="14"></circle>
+                                <circle class="check-ring-fill" cx="18" cy="18" r="14" style="stroke-dashoffset:0;"></circle>
+                                <path class="check-tick-path" d="M11.5 18.5 L16 23 L25 13.5"></path>
+                            </svg>
+                        </span>
+                    </div>
+                </div>
+                <div class="progress-bar-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progressBarTrack">
+                    <div class="progress-bar-fill" id="progressBarFill"></div>
+                </div>
+            </div>
+
+            <div id="checklistSections"></div>
+
+            <!-- Cross-Device Progress Transfer -->
+            <section class="sync-card" id="syncTransferCard" aria-label="Transfer progress across devices">
+                <div class="sync-row">
+                    <div class="sync-title-wrap">
+                        <span class="sync-icon-badge" aria-hidden="true">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M17 3l4 4-4 4"></path>
+                                <path d="M3 7h18"></path>
+                                <path d="M7 21l-4-4 4-4"></path>
+                                <path d="M21 17H3"></path>
+                            </svg>
+                        </span>
+                        <div>
+                            <div class="sync-title">Transfer Progress</div>
+                            <div class="sync-sub">Move goals, checkoffs, and owned bag stock between devices</div>
+                        </div>
+                    </div>
+                    <div class="sync-actions">
+                        <button type="button" class="sync-btn primary" id="copySyncCodeBtn">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="9" y="9" width="13" height="13" rx="2"></rect>
+                                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                            </svg>
+                            <span id="copySyncCodeLabel">Copy Code</span>
+                        </button>
+                        <button type="button" class="sync-btn" id="toggleImportBtn" aria-expanded="false" aria-controls="syncImportDrawer">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
+                            <span>Import</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="sync-import-drawer" id="syncImportDrawer">
+                    <div class="sync-import-inner">
+                        <div class="sync-input-row">
+                            <input
+                                type="text"
+                                id="syncCodeInput"
+                                class="sync-input"
+                                placeholder="Paste PT2:... save code from another device"
+                                autocomplete="off"
+                                spellcheck="false"
+                                aria-label="Paste save code"
+                            >
+                            <button type="button" class="sync-btn primary" id="applySyncCodeBtn" disabled style="opacity:0.5;">Apply</button>
+                        </div>
+                        <div class="sync-feedback tabular" id="syncFeedback" role="status" aria-live="polite"></div>
+                    </div>
+                </div>
+            </section>
+        </section>
+
+        <!-- TAB 3: LIFETIME STATS -->
+        <section id="panel-stats" class="tab-panel" role="tabpanel" aria-labelledby="tab-stats">
+            <div class="stats-kpi-grid" id="statsKpiGrid"></div>
+            <div class="stats-cards-grid" id="statsCardsGrid"></div>
+        </section>
+
+        <!-- TAB 4: MATERIALS & LORE -->
+        <section id="panel-lore" class="tab-panel" role="tabpanel" aria-labelledby="tab-lore">
+            <div class="toolbar-bar">
+                <div class="toolbar-controls" id="loreFilterGroup">
+                    <button type="button" class="action-chip is-on" data-lore-filter="all">All</button>
+                    <button type="button" class="action-chip" data-lore-filter="ev_mats">Event Materials</button>
+                    <button type="button" class="action-chip" data-lore-filter="core_used">Core Materials</button>
+                    <button type="button" class="action-chip" data-lore-filter="ev_furn">Music Box Lore</button>
+                    <button type="button" class="action-chip" data-lore-filter="ev_pets">Mouse Workshop Lore</button>
+                </div>
+            </div>
+            <div id="loreSectionsContainer"></div>
+        </section>
+    </main>
+
+    <!-- Floating Liquid-Glass Bottom Materials Dock -->
+    <aside class="dock-shell" id="materialsDock" aria-label="Required materials summary">
+        <button type="button" class="dock-bar" id="dockToggleBtn" aria-expanded="false">
+            <div class="dock-metrics">
+                <span class="dock-stat tabular" id="dockTimeStat">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9"></circle>
+                        <polyline points="12 7 12 12 15 14"></polyline>
+                    </svg>
+                    <span id="dockParallelTime">0m</span>
+                </span>
+                <span class="dock-divider" aria-hidden="true"></span>
+                <span class="dock-stat tabular" id="dockRemainingCount">0 Items</span>
+                <span class="dock-currency-pill tabular" id="dockCurrencyPill" style="display:none;"></span>
+            </div>
+            <span class="dock-toggle-pill">
+                <span id="dockToggleText">Materials</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="18 15 12 9 6 15"></polyline>
+                </svg>
+            </span>
+        </button>
+        <div class="dock-drawer">
+            <div class="dock-inner" id="dockMaterialsInner"></div>
         </div>
-        <div class="sheet-body" id="sheetMaterialsContainer"></div>
     </aside>
 
     <!-- Non-blocking Undo Toast -->
-    <div class="toast-container" id="toastContainer" role="status" aria-live="polite">
+    <div class="toast-wrap" id="toastWrap" role="status" aria-live="polite">
         <div class="toast-pill">
             <span id="toastMessage"></span>
-            <button type="button" class="toast-undo-btn" id="toastUndoBtn" onclick="triggerToastUndo()">Undo</button>
+            <button type="button" class="toast-undo-btn" id="toastUndoBtn">Undo</button>
         </div>
     </div>
 
-    <!-- Clean Slide-Out Navigation Drawer -->
-    <div class="drawer-overlay" id="drawerOverlay" onclick="toggleDrawer()"></div>
-    <aside class="drawer" id="drawer" aria-label="Navigation hub">
-        <div class="drawer-header">
-            <span class="drawer-title">Navigation Hub</span>
-            <button type="button" class="icon-btn" aria-label="Close menu" onclick="toggleDrawer()">✕</button>
+    <!-- Overlay Scrim, Slide-Out Navigation Hub, and Item / Owned-Material Modal -->
+    <div class="overlay-scrim" id="overlayScrim"></div>
+
+    <aside class="side-drawer" id="sideDrawer" aria-label="Navigation hub">
+        <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:4px;">
+            <span style="font-family:var(--font-display); font-size:1.1rem; font-weight:600;">Navigation Hub</span>
+            <button type="button" class="glass-icon-btn" id="drawerCloseBtn" aria-label="Close navigation hub" style="width:34px; height:34px;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
         </div>
 
-        <div class="drawer-section-label">Mini-Tools</div>
-        <a href="ginseng.html" class="drawer-link">
-            <span>🌱 Ginseng Pull Odds</span>
-            <span style="color: var(--text-muted);">↗</span>
-        </a>
+        <span class="drawer-label">Mini-Tools</span>
+        <button type="button" class="drawer-link" id="drawerTransferBtn">
+            <span>Transfer Progress</span>
+            <span style="color:var(--accent-gold); font-size:0.74rem; font-weight:700;">Sync</span>
+        </button>
+        <a href="ginseng.html" class="drawer-link"><span>Ginseng Pull Odds</span><span style="color:var(--text-muted);">↗</span></a>
 
-        <div class="drawer-section-label">Helpful Play Together Links</div>
-        <a href="https://notice.haegin.kr/article/8586/English" target="_blank" rel="noopener noreferrer" class="drawer-link">
-            <span>🎄 Music Box Patch Notes</span><span style="color: var(--text-muted);">↗</span>
-        </a>
-        <a href="https://haegin.kr/playtogether/coupon/english.html" target="_blank" rel="noopener noreferrer" class="drawer-link">
-            <span>🎁 Coupon Redemption</span><span style="color: var(--text-muted);">↗</span>
-        </a>
-        <a href="https://playtogether.fandom.com/wiki/Play_Together_Wiki" target="_blank" rel="noopener noreferrer" class="drawer-link">
-            <span>📖 PlayTogether Wiki</span><span style="color: var(--text-muted);">↗</span>
-        </a>
-        <a href="https://notice.haegin.kr/play/prod/lang/English" target="_blank" rel="noopener noreferrer" class="drawer-link">
-            <span>📢 All Official Patch Notes</span><span style="color: var(--text-muted);">↗</span>
-        </a>
+        <span class="drawer-label">Helpful Play Together Links</span>
+        <a href="https://notice.haegin.kr/article/8586/English" target="_blank" rel="noopener noreferrer" class="drawer-link"><span>Music Box Patch Notes</span><span style="color:var(--text-muted);">↗</span></a>
+        <a href="https://haegin.kr/playtogether/coupon/english.html" target="_blank" rel="noopener noreferrer" class="drawer-link"><span>Coupon Redemption</span><span style="color:var(--text-muted);">↗</span></a>
+        <a href="https://playtogether.fandom.com/wiki/Play_Together_Wiki" target="_blank" rel="noopener noreferrer" class="drawer-link"><span>PlayTogether Wiki</span><span style="color:var(--text-muted);">↗</span></a>
+        <a href="https://notice.haegin.kr/play/prod/lang/English" target="_blank" rel="noopener noreferrer" class="drawer-link"><span>All Official Patch Notes</span><span style="color:var(--text-muted);">↗</span></a>
 
-        <div class="drawer-section-label">My Stuff</div>
-        <a href="https://playtogether.id/benni" target="_blank" rel="noopener noreferrer" class="drawer-link">
-            <span>🏡 Visit My PT House</span><span style="color: var(--text-muted);">↗</span>
-        </a>
-        <a href="https://github.com/benni33pt" target="_blank" rel="noopener noreferrer" class="drawer-link">
-            <span>💻 GitHub Profile</span><span style="color: var(--text-muted);">↗</span>
-        </a>
-        <a href="https://www.instagram.com/benni33pt" target="_blank" rel="noopener noreferrer" class="drawer-link">
-            <span>📸 Instagram</span><span style="color: var(--text-muted);">↗</span>
-        </a>
-        <button type="button" class="drawer-link" onclick="copyDiscordHandle()">
-            <span>💬 Discord: Benni1433</span>
-            <span id="discordCopyBadge" class="drawer-pill">Copy</span>
+        <span class="drawer-label">My Stuff</span>
+        <a href="https://playtogether.id/benni" target="_blank" rel="noopener noreferrer" class="drawer-link"><span>Visit My PT House</span><span style="color:var(--text-muted);">↗</span></a>
+        <a href="https://github.com/benni33pt" target="_blank" rel="noopener noreferrer" class="drawer-link"><span>GitHub Profile</span><span style="color:var(--text-muted);">↗</span></a>
+        <a href="https://www.instagram.com/benni33pt" target="_blank" rel="noopener noreferrer" class="drawer-link"><span>Instagram</span><span style="color:var(--text-muted);">↗</span></a>
+        <button type="button" class="drawer-link" id="copyDiscordBtn">
+            <span>Discord: Benni1433</span>
+            <span id="discordCopyBadge" class="drawer-copy-badge">Copy</span>
         </button>
     </aside>
 
-    <!-- Tap-to-Inspect Detail Modal (Items & Owned Material Tracker) -->
-    <div class="modal-overlay" id="itemModalOverlay" onclick="closeItemModal(event)" role="dialog" aria-modal="true">
-        <div class="modal-card">
-            <button type="button" class="icon-btn modal-close" aria-label="Close modal" onclick="closeItemModal()">✕</button>
-            <div id="itemModalContent"></div>
-        </div>
+    <div class="modal-card" id="itemModal" role="dialog" aria-modal="true">
+        <div id="modalBody"></div>
     </div>
 
     <!-- Zero-dependency Global Data Scripts (file:// & GitHub Pages compatible) -->
-    <script src="js/playtogether_core.js?v=2.0.2"></script>
-    <script src="js/music_box_village_data.js?v=2.0.2"></script>
-    <script src="js/event_registry.js?v=2.0.2"></script>
-    <script src="js/app.js?v=2.0.2"></script>
+    <script src="js/playtogether_core.js?v=3.0.0"></script>
+    <script src="js/music_box_village_data.js?v=3.0.0"></script>
+    <script src="js/event_registry.js?v=3.0.0"></script>
+    <script src="js/bgm_catalog.js?v=3.0.0"></script>
+    <script src="js/app.js?v=3.0.0"></script>
 </body>
 </html>
