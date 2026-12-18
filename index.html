@@ -18,16 +18,14 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/styles.css?v=3.0.1">
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+    <noscript><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
+    <link rel="stylesheet" href="css/styles.css?v=3.0.2">
 </head>
 <body>
-    <div class="ambient-stage" aria-hidden="true">
-        <div class="ambient-orb orb-rose"></div>
-        <div class="ambient-orb orb-gold"></div>
-        <div class="ambient-orb orb-violet"></div>
-    </div>
-    <canvas id="confettiCanvas"></canvas>
+    <div class="ambient-stage" aria-hidden="true"></div>
+    <canvas id="confettiCanvas" style="display:none;"></canvas>
 
     <!-- Floating Liquid-Glass Sliding Pill Navigation -->
     <header class="nav-shell">
@@ -157,7 +155,7 @@
     <main class="workspace-wrap">
         <!-- Adaptive Event Hero (Full on Calculator, Compact on Other Tabs) -->
         <section class="hero-card" id="eventHeroCard" aria-label="Active seasonal event">
-            <img class="hero-art-img" id="heroArtImg" src="Images/MusicBoxVillage/MusicBoxVillage.png" alt="Music Box Village Key Art">
+            <img class="hero-art-img" id="heroArtImg" src="Images/MusicBoxVillage/MusicBoxVillage.png" alt="Music Box Village Key Art" fetchpriority="high" decoding="async">
             <div class="hero-scrim"></div>
             <div class="hero-top">
                 <span class="live-pill" id="eventCountdownPill">
@@ -425,6 +423,6 @@
     <script src="js/music_box_village_data.js?v=3.0.0"></script>
     <script src="js/event_registry.js?v=3.0.0"></script>
     <script src="js/bgm_catalog.js?v=3.0.0"></script>
-    <script src="js/app.js?v=3.0.1"></script>
+    <script src="js/app.js?v=3.0.2"></script>
 </body>
 </html>

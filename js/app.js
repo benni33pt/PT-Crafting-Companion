@@ -197,6 +197,7 @@
     function launchConfetti() {
         const canvas = document.getElementById("confettiCanvas");
         if (!canvas) return;
+        canvas.style.display = "block";
         const ctx = canvas.getContext("2d");
         canvas.width = window.innerWidth;
         canvas.height = window.innerHeight;
@@ -226,7 +227,10 @@
                 ctx.restore();
             });
             if (Date.now() - start < 3000) requestAnimationFrame(frame);
-            else ctx.clearRect(0, 0, canvas.width, canvas.height);
+            else {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                canvas.style.display = "none";
+            }
         }
         frame();
     }
@@ -416,10 +420,13 @@
     /* =================================================================
        RENDER: FLOATING BOTTOM MATERIALS DOCK (GROUPED + OWNED STOCK)
        ================================================================= */
+    let lastNavBadgeKey = null;
+
     function renderDockAndBadge() {
         const q = computeActiveQueue();
 
         const badge = document.getElementById("navChecklistCount");
+        const nextBadgeKey = q.remainingCount > 0 ? String(q.remainingCount) : "";
         badge.textContent = String(q.remainingCount);
         badge.style.display = q.remainingCount > 0 ? "inline-flex" : "none";
 
@@ -513,10 +520,13 @@
             inner.innerHTML = html;
         }
 
-        requestAnimationFrame(() => {
-            const activeBtn = primaryRail.querySelector(".pill-nav-btn.active");
-            if (activeBtn) primaryPill.positionTo(activeBtn, false);
-        });
+        if (nextBadgeKey !== lastNavBadgeKey) {
+            lastNavBadgeKey = nextBadgeKey;
+            requestAnimationFrame(() => {
+                const activeBtn = primaryRail.querySelector(".pill-nav-btn.active");
+                if (activeBtn) primaryPill.positionTo(activeBtn, false);
+            });
+        }
     }
 
     /* =================================================================
@@ -561,7 +571,7 @@
                 <article class="craft-card ${goal > 0 ? "has-qty" : ""} ${allDone ? "is-all-crafted" : ""} ${item.type === "pet" ? "is-pet" : ""}" data-id="${esc(item.id)}">
                     <div class="craft-card-top" data-inspect-item="${esc(item.id)}">
                         <div class="sprite-pedestal">
-                            <img src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy">
+                            <img src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy" decoding="async">
                         </div>
                         <div class="craft-meta">
                             <h3 class="craft-name">${esc(item.name)}</h3>
@@ -580,7 +590,7 @@
                             const g = glossaryMap.get(mName);
                             return `
                                 <span class="mat-mini-chip tabular" data-open-material="${esc(mName)}" title="Tap to track owned ${esc(mName)}">
-                                    ${g && g.image ? `<img src="${esc(g.image)}" alt="" loading="lazy">` : ""}
+                                    ${g && g.image ? `<img src="${esc(g.image)}" alt="" loading="lazy" decoding="async">` : ""}
                                     <span>${esc(mName)}</span>
                                     <strong style="color:var(--text-primary);">×${mAmt}</strong>
                                 </span>
@@ -1085,10 +1095,10 @@
     function syncAll() {
         saveState();
         renderDockAndBadge();
-        renderCalculator();
-        renderChecklist();
-        renderStats();
-        renderLore();
+        if (state.tab === "calculator") renderCalculator();
+        else if (state.tab === "checklist") renderChecklist();
+        else if (state.tab === "stats") renderStats();
+        else if (state.tab === "lore") renderLore();
         if (inspectedItemId) {
             const input = document.getElementById("modalQtyInput");
             if (input) input.value = state.quantities[inspectedItemId] || 0;
@@ -1124,6 +1134,7 @@
         });
 
         if (tabKey === "calculator") {
+            renderCalculator();
             requestAnimationFrame(() => {
                 const subBtn = workshopRail.querySelector(".sub-pill-btn.active");
                 if (subBtn) workshopPill.positionTo(subBtn, false);
@@ -1237,8 +1248,6 @@
             saveState();
             updateChecklistRowInPlace(id);
             renderDockAndBadge();
-            renderCalculator();
-            renderStats();
 
             const msg = nextDone === 0
                 ? `Unchecked ${item ? item.name : "item"}`
@@ -1249,8 +1258,6 @@
                 saveState();
                 updateChecklistRowInPlace(id);
                 renderDockAndBadge();
-                renderCalculator();
-                renderStats();
             });
         }
     });
@@ -1279,14 +1286,15 @@
         if (e.target.matches("[data-qty-input]")) e.target.select();
     });
 
-    // Spotlight hover glow on Calculator cards
+    // Spotlight hover glow on Calculator cards (desktop mouse only — avoids touch scroll reflow)
     document.getElementById("calculatorGrid").addEventListener("pointermove", e => {
+        if (e.pointerType !== "mouse") return;
         const card = e.target.closest(".craft-card");
         if (!card) return;
         const rect = card.getBoundingClientRect();
         card.style.setProperty("--mx", `${e.clientX - rect.left}px`);
         card.style.setProperty("--my", `${e.clientY - rect.top}px`);
-    });
+    }, { passive: true });
 
     // Toolbar actions (including mobile Search Expand pill)
     const calcToolbarControls = document.getElementById("calcToolbarControls");
