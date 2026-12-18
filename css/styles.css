@@ -480,13 +480,28 @@ input[type="number"] { -moz-appearance: textfield; }
     background: rgba(245, 196, 81, 0.12);
 }
 
+.bgm-note-icon {
+    flex-shrink: 0;
+    color: var(--accent-gold);
+    opacity: 0.9;
+    transition: opacity 180ms ease, transform 220ms var(--ease-spring);
+}
+
+.bgm-pill.is-playing .bgm-note-icon {
+    display: none;
+}
+
 .bgm-eq {
-    display: inline-flex;
+    display: none;
     align-items: flex-end;
     gap: 2px;
     height: 13px;
     width: 13px;
     justify-content: center;
+}
+
+.bgm-pill.is-playing .bgm-eq {
+    display: inline-flex;
 }
 
 .bgm-eq span {
@@ -893,7 +908,7 @@ input[type="number"] { -moz-appearance: textfield; }
     font-size: 0.92rem;
     line-height: 1.48;
     color: var(--text-secondary);
-    max-height: 60px;
+    max-height: 112px;
     opacity: 1;
     overflow: hidden;
     transform: translateY(0);
@@ -1036,13 +1051,44 @@ input[type="number"] { -moz-appearance: textfield; }
     align-items: center;
 }
 
-.search-pill-wrap svg {
+.search-expand-btn {
     position: absolute;
-    left: 12px;
-    width: 15px; height: 15px;
+    left: 2px;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
     color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
     pointer-events: none;
+    z-index: 2;
 }
+
+.search-expand-btn svg {
+    width: 15px;
+    height: 15px;
+}
+
+.search-close-btn {
+    display: none;
+    position: absolute;
+    right: 4px;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.08);
+    color: var(--text-secondary);
+    align-items: center;
+    justify-content: center;
+}
+
+.label-mobile { display: none; }
 
 .search-pill-input {
     height: 38px;
@@ -2293,13 +2339,125 @@ input[type="number"] { -moz-appearance: textfield; }
 }
 
 @media (max-width: 600px) {
-    .nav-shell { padding: 10px 12px 8px; }
+    .nav-shell { padding: 10px 12px 6px; }
+    .nav-bar-inner { gap: 8px; }
+    .glass-icon-btn { width: 38px; height: 38px; }
+    .brand-chip { padding: 5px 12px 5px 6px; gap: 7px; }
+    .brand-mark { width: 24px; height: 24px; }
+    .brand-name { font-size: 0.88rem; }
+
+    /* Unmistakable BGM pill on mobile (shows musical note + BGM label) */
+    .bgm-pill { height: 38px; padding: 3px; }
+    .bgm-play-btn { height: 32px; padding: 0 8px 0 8px; gap: 5px; font-size: 0.74rem; }
+    .bgm-pill-track { display: inline; max-width: 68px; }
+    .bgm-menu-btn { width: 28px; height: 28px; }
+
     .pill-nav-rail { gap: 2px; padding: 4px; }
     .pill-nav-btn { height: 34px; padding: 0 10px; gap: 5px; font-size: 0.76rem; }
     .pill-nav-btn svg { width: 14px; height: 14px; }
-    .search-pill-input, .search-pill-input:focus { width: 100%; }
+
+    .workspace-wrap { margin-top: 6px; padding: 0 14px; }
+
+    /* Compact-friendly mobile hero so first craft card shows above the dock */
+    .hero-card { height: 186px; border-radius: 22px; margin-bottom: 14px; }
+    .hero-top { top: 14px; left: 16px; right: 14px; }
+    .hero-bottom { left: 16px; right: 16px; bottom: 16px; }
+    .hero-title { font-size: 1.65rem; }
+    .hero-sub { font-size: 0.82rem; line-height: 1.4; margin-top: 5px; max-height: 84px; }
+    .hero-card.is-compact { height: 96px; margin-bottom: 14px; }
+    .hero-card.is-compact .hero-top { top: 12px; }
+    .hero-card.is-compact .hero-bottom { bottom: 12px; }
+    .hero-card.is-compact .hero-title { transform: scale(0.74); }
+    .live-pill, .patch-pill { padding: 5px 10px; font-size: 0.72rem; }
+
+    /* Single-line Workshop Switcher on mobile */
+    .toolbar-bar { gap: 8px; margin-bottom: 12px; }
+    .sub-pill-rail { width: 100%; display: grid; grid-template-columns: 1fr 1fr; }
+    .sub-pill-btn {
+        height: 34px;
+        padding: 0 8px;
+        gap: 5px;
+        font-size: 0.77rem;
+        white-space: nowrap;
+        justify-content: center;
+    }
+    .sub-pill-btn svg { display: none; }
+
+    /* Single-row mobile utility bar with expandable Search pill */
+    .toolbar-controls {
+        width: 100%;
+        flex-wrap: nowrap;
+        gap: 6px;
+    }
+    .label-desktop { display: none; }
+    .label-mobile { display: inline; }
+
+    .search-pill-wrap { flex: 0 0 36px; transition: flex 260ms var(--ease-out-expo); }
+    .search-expand-btn {
+        position: static;
+        width: 36px;
+        height: 36px;
+        border: 1px solid var(--border-hairline);
+        background: rgba(22, 18, 36, 0.78);
+        color: var(--text-secondary);
+        pointer-events: auto;
+    }
+    .search-pill-input {
+        width: 0;
+        opacity: 0;
+        padding: 0;
+        border-width: 0;
+        pointer-events: none;
+        transition: width 260ms var(--ease-out-expo), opacity 180ms ease;
+    }
+
+    /* Expanded Search Mode on Mobile (#8 Search Expand) */
+    .toolbar-controls.search-open .action-chip,
+    .toolbar-controls.search-open .sort-pill {
+        display: none;
+    }
+    .toolbar-controls.search-open .search-pill-wrap {
+        flex: 1 1 100%;
+    }
+    .toolbar-controls.search-open .search-expand-btn {
+        position: absolute;
+        left: 2px;
+        border: none;
+        background: transparent;
+        pointer-events: none;
+    }
+    .toolbar-controls.search-open .search-pill-input {
+        width: 100%;
+        height: 36px;
+        opacity: 1;
+        padding: 0 36px 0 36px;
+        border-width: 1px;
+        pointer-events: auto;
+    }
+    .toolbar-controls.search-open .search-close-btn {
+        display: inline-flex;
+    }
+
+    .action-chip { height: 36px; padding: 0 11px; font-size: 0.76rem; white-space: nowrap; }
+    .sort-pill {
+        flex: 1;
+        min-width: 0;
+        height: 36px;
+        line-height: 34px;
+        padding: 0 10px;
+        font-size: 0.76rem;
+    }
+
+    /* Single-line sleek Mobile Bottom Materials Dock */
+    .dock-shell { width: calc(100% - 20px); border-radius: 22px; }
+    .dock-bar { padding: 10px 12px; gap: 8px; }
+    .dock-metrics { flex-wrap: nowrap; gap: 7px; min-width: 0; overflow: hidden; }
+    .dock-stat { font-size: 0.78rem; gap: 4px; white-space: nowrap; }
+    .dock-stat svg { width: 14px; height: 14px; }
+    .dock-currency-pill { padding: 3px 8px 3px 5px; font-size: 0.75rem; white-space: nowrap; }
+    .dock-currency-pill img { width: 15px; height: 15px; }
+    .dock-toggle-pill { padding: 6px 11px; font-size: 0.75rem; }
     .dock-mat-grid { grid-template-columns: 1fr; }
-    .bgm-pill-track { display: none; }
 }
 
 @media (max-width: 440px) {

@@ -1288,10 +1288,41 @@
         card.style.setProperty("--my", `${e.clientY - rect.top}px`);
     });
 
-    // Toolbar actions
-    document.getElementById("itemSearchInput").addEventListener("input", e => {
+    // Toolbar actions (including mobile Search Expand pill)
+    const calcToolbarControls = document.getElementById("calcToolbarControls");
+    const itemSearchInput = document.getElementById("itemSearchInput");
+    const searchExpandBtn = document.getElementById("searchExpandBtn");
+    const searchCloseBtn = document.getElementById("searchCloseBtn");
+
+    function setMobileSearchOpen(open) {
+        if (!calcToolbarControls) return;
+        calcToolbarControls.classList.toggle("search-open", open);
+        if (searchExpandBtn) searchExpandBtn.setAttribute("aria-expanded", String(open));
+        if (open) {
+            setTimeout(() => itemSearchInput.focus(), 80);
+        } else {
+            if (itemSearchInput.value) {
+                itemSearchInput.value = "";
+                state.search = "";
+                renderCalculator();
+            }
+        }
+    }
+
+    if (searchExpandBtn) {
+        searchExpandBtn.addEventListener("click", () => setMobileSearchOpen(true));
+    }
+    if (searchCloseBtn) {
+        searchCloseBtn.addEventListener("click", () => setMobileSearchOpen(false));
+    }
+    itemSearchInput.addEventListener("input", e => {
         state.search = e.target.value;
         renderCalculator();
+    });
+    itemSearchInput.addEventListener("keydown", e => {
+        if (e.key === "Escape" && calcToolbarControls && calcToolbarControls.classList.contains("search-open")) {
+            setMobileSearchOpen(false);
+        }
     });
     document.getElementById("addAllBtn").addEventListener("click", () => {
         const list = state.category === "furniture" ? dataset.items : dataset.pets;
