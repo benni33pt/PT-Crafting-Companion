@@ -1911,6 +1911,7 @@
 
     const BGM_VOL_KEY = "pt2_bgm_volume";
     const BGM_TRACK_KEY = "pt2_bgm_track";
+    const BGM_BGPLAY_KEY = "pt2_bgm_bgplay";
 
     const bgmAudio = document.getElementById("bgmAudio");
     const bgmPill = document.getElementById("bgmPill");
@@ -1925,6 +1926,7 @@
     const bgmVolSlider = document.getElementById("bgmVolSlider");
     const bgmVolPct = document.getElementById("bgmVolPct");
     const bgmMuteBtn = document.getElementById("bgmMuteBtn");
+    const bgmBgPlayToggle = document.getElementById("bgmBgPlayToggle");
     const bgmTrackList = document.getElementById("bgmTrackList");
 
     const defaultTrack =
@@ -1941,15 +1943,41 @@
     let currentTrack = BGM_TRACKS.find(t => t.id === savedTrackId) || defaultTrack;
     let bgmCategoryFilter = "all";
     let bgmVolume = Math.max(0, Math.min(1, parseFloat(localStorage.getItem(BGM_VOL_KEY) || "0.35")));
+    let bgmBackgroundPlay = localStorage.getItem(BGM_BGPLAY_KEY) === "1";
     let prevVolumeBeforeMute = bgmVolume > 0 ? bgmVolume : 0.35;
     let isBgmPlaying = false;
+    let wasAutoPausedByHide = false;
     let fadeRaf = null;
+    let mediaSessionBound = false;
+
+    if (bgmBgPlayToggle) {
+        bgmBgPlayToggle.checked = bgmBackgroundPlay;
+    }
+
+    function cancelAudioFade() {
+        if (fadeRaf) {
+            cancelAnimationFrame(fadeRaf);
+            fadeRaf = null;
+        }
+    }
 
     function fadeAudioTo(targetVol, durationMs, onComplete) {
-        if (fadeRaf) cancelAnimationFrame(fadeRaf);
+        cancelAudioFade();
+        // Never block audio state transitions on requestAnimationFrame when backgrounded/locked
+        if (document.hidden || durationMs <= 0) {
+            bgmAudio.volume = Math.max(0, Math.min(1, targetVol));
+            if (onComplete) onComplete();
+            return;
+        }
         const startVol = bgmAudio.volume;
         const startTime = performance.now();
         function step(now) {
+            if (document.hidden) {
+                fadeRaf = null;
+                bgmAudio.volume = Math.max(0, Math.min(1, targetVol));
+                if (onComplete) onComplete();
+                return;
+            }
             const t = Math.min(1, (now - startTime) / Math.max(1, durationMs));
             const eased = 1 - Math.pow(1 - t, 2);
             bgmAudio.volume = Math.max(0, Math.min(1, startVol + (targetVol - startVol) * eased));
@@ -1963,20 +1991,54 @@
         fadeRaf = requestAnimationFrame(step);
     }
 
+    function syncMediaSessionPlaybackState() {
+        if (!("mediaSession" in navigator)) return;
+        try {
+            navigator.mediaSession.playbackState = isBgmPlaying ? "playing" : "paused";
+            if (
+                typeof navigator.mediaSession.setPositionState === "function" &&
+                Number.isFinite(bgmAudio.duration) &&
+                bgmAudio.duration > 0
+            ) {
+                navigator.mediaSession.setPositionState({
+                    duration: bgmAudio.duration,
+                    playbackRate: bgmAudio.playbackRate || 1,
+                    position: Math.min(bgmAudio.currentTime || 0, bgmAudio.duration)
+                });
+            }
+        } catch {}
+    }
+
     function updateMediaSession() {
         if (!("mediaSession" in navigator) || !currentTrack) return;
         try {
-            const artSrc = activeEvent.appIcon512 || "apple-touch-icon.png";
+            const artRel = activeEvent.appIcon512 || "apple-touch-icon.png";
+            const artUrl = new URL(artRel, window.location.href).href;
             navigator.mediaSession.metadata = new MediaMetadata({
                 title: currentTrack.title,
                 artist: "Play Together",
                 album: currentTrack.badge,
-                artwork: [{ src: artSrc, sizes: "512x512", type: "image/png" }]
+                artwork: [{ src: artUrl, sizes: "512x512", type: "image/png" }]
             });
-            navigator.mediaSession.setActionHandler("play", () => startBgm());
-            navigator.mediaSession.setActionHandler("pause", () => pauseBgm());
-            navigator.mediaSession.setActionHandler("previoustrack", () => stepBgmTrack(-1));
-            navigator.mediaSession.setActionHandler("nexttrack", () => stepBgmTrack(1));
+            if (!mediaSessionBound) {
+                mediaSessionBound = true;
+                // Always execute OS lock-screen / Control Center / Android notification actions immediately
+                navigator.mediaSession.setActionHandler("play", () => {
+                    wasAutoPausedByHide = false;
+                    startBgm(true);
+                });
+                navigator.mediaSession.setActionHandler("pause", () => {
+                    wasAutoPausedByHide = false;
+                    pauseBgm(true);
+                });
+                navigator.mediaSession.setActionHandler("stop", () => {
+                    wasAutoPausedByHide = false;
+                    pauseBgm(true);
+                });
+                navigator.mediaSession.setActionHandler("previoustrack", () => stepBgmTrack(-1, true));
+                navigator.mediaSession.setActionHandler("nexttrack", () => stepBgmTrack(1, true));
+            }
+            syncMediaSessionPlaybackState();
         } catch {}
     }
 
@@ -1996,6 +2058,7 @@
         const pct = Math.round(bgmVolume * 100);
         bgmVolSlider.value = String(pct);
         bgmVolPct.textContent = `${pct}%`;
+        if (bgmBgPlayToggle) bgmBgPlayToggle.checked = bgmBackgroundPlay;
 
         const filtered = bgmCategoryFilter === "all"
             ? BGM_TRACKS
@@ -2012,38 +2075,54 @@
         }).join("");
     }
 
-    function startBgm() {
+    function startBgm(immediate = false) {
         if (!currentTrack) return;
+        cancelAudioFade();
+        const instant = immediate || document.hidden;
         if (bgmAudio.getAttribute("data-loaded-src") !== currentTrack.src) {
             bgmAudio.src = currentTrack.src;
             bgmAudio.setAttribute("data-loaded-src", currentTrack.src);
         }
-        bgmAudio.volume = 0;
+        bgmAudio.volume = instant ? bgmVolume : 0;
         const playPromise = bgmAudio.play();
         isBgmPlaying = true;
         updateMediaSession();
         renderBgmUI();
         if (playPromise && typeof playPromise.then === "function") {
             playPromise.then(() => {
-                fadeAudioTo(bgmVolume, 350);
+                if (instant) bgmAudio.volume = bgmVolume;
+                else fadeAudioTo(bgmVolume, 350);
+                syncMediaSessionPlaybackState();
             }).catch(() => {
                 isBgmPlaying = false;
+                syncMediaSessionPlaybackState();
                 renderBgmUI();
             });
         } else {
-            fadeAudioTo(bgmVolume, 350);
+            if (instant) bgmAudio.volume = bgmVolume;
+            else fadeAudioTo(bgmVolume, 350);
         }
     }
 
-    function pauseBgm() {
+    function pauseBgm(immediate = false) {
+        cancelAudioFade();
         isBgmPlaying = false;
+        syncMediaSessionPlaybackState();
         renderBgmUI();
+        if (immediate || document.hidden) {
+            bgmAudio.pause();
+            bgmAudio.volume = bgmVolume;
+            return;
+        }
         fadeAudioTo(0, 220, () => {
-            if (!isBgmPlaying) bgmAudio.pause();
+            if (!isBgmPlaying) {
+                bgmAudio.pause();
+                bgmAudio.volume = bgmVolume;
+            }
         });
     }
 
-    function selectBgmTrack(trackId, autoStart = true) {
+    function selectBgmTrack(trackId, autoStart = true, immediate = false) {
         const found = BGM_TRACKS.find(t => t.id === trackId);
         if (!found) return;
         const wasSame = found.id === currentTrack.id;
@@ -2051,26 +2130,63 @@
         try { localStorage.setItem(BGM_TRACK_KEY, found.id); } catch {}
 
         if (wasSame && autoStart) {
-            if (isBgmPlaying) pauseBgm();
-            else startBgm();
+            if (isBgmPlaying) pauseBgm(immediate);
+            else startBgm(immediate);
             return;
         }
 
         if (autoStart || isBgmPlaying) {
-            fadeAudioTo(0, 140, () => {
+            if (immediate || document.hidden) {
+                cancelAudioFade();
                 bgmAudio.pause();
-                startBgm();
-            });
+                startBgm(true);
+            } else {
+                fadeAudioTo(0, 140, () => {
+                    bgmAudio.pause();
+                    startBgm(false);
+                });
+            }
         } else {
+            updateMediaSession();
             renderBgmUI();
         }
     }
 
-    function stepBgmTrack(delta) {
+    function stepBgmTrack(delta, immediate = false) {
         const idx = BGM_TRACKS.findIndex(t => t.id === currentTrack.id);
         const next = BGM_TRACKS[(idx + delta + BGM_TRACKS.length) % BGM_TRACKS.length];
-        selectBgmTrack(next.id, true);
+        selectBgmTrack(next.id, true, immediate);
     }
+
+    // Keep UI & OS lock-screen buttons strictly in sync with native <audio> state (calls, AirPods, OS pause)
+    bgmAudio.addEventListener("play", () => {
+        if (!isBgmPlaying) {
+            isBgmPlaying = true;
+            renderBgmUI();
+        }
+        syncMediaSessionPlaybackState();
+    });
+    bgmAudio.addEventListener("pause", () => {
+        if (isBgmPlaying) {
+            isBgmPlaying = false;
+            renderBgmUI();
+        }
+        syncMediaSessionPlaybackState();
+    });
+    bgmAudio.addEventListener("loadedmetadata", syncMediaSessionPlaybackState);
+
+    // Pause cleanly when leaving/locking unless user opted into Background Play
+    document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+            if (!bgmBackgroundPlay && isBgmPlaying) {
+                wasAutoPausedByHide = true;
+                pauseBgm(true);
+            }
+        } else if (wasAutoPausedByHide) {
+            wasAutoPausedByHide = false;
+            startBgm(false);
+        }
+    });
 
     function setBgmPopoverOpen(open) {
         bgmPopover.classList.toggle("open", open);
@@ -2079,15 +2195,24 @@
     }
 
     bgmPlayToggle.addEventListener("click", () => {
+        wasAutoPausedByHide = false;
         if (isBgmPlaying) pauseBgm();
         else startBgm();
     });
     bgmPopPlayBtn.addEventListener("click", () => {
+        wasAutoPausedByHide = false;
         if (isBgmPlaying) pauseBgm();
         else startBgm();
     });
     document.getElementById("bgmPrevBtn").addEventListener("click", () => stepBgmTrack(-1));
     document.getElementById("bgmNextBtn").addEventListener("click", () => stepBgmTrack(1));
+
+    if (bgmBgPlayToggle) {
+        bgmBgPlayToggle.addEventListener("change", () => {
+            bgmBackgroundPlay = bgmBgPlayToggle.checked;
+            try { localStorage.setItem(BGM_BGPLAY_KEY, bgmBackgroundPlay ? "1" : "0"); } catch {}
+        });
+    }
 
     bgmMenuToggle.addEventListener("click", (e) => {
         e.stopPropagation();
@@ -2145,11 +2270,118 @@
             startBgm();
         } else {
             isBgmPlaying = false;
+            syncMediaSessionPlaybackState();
             renderBgmUI();
         }
     });
 
     renderBgmUI();
+
+    /* =================================================================
+       ADD TO HOME SCREEN / PWA INSTALL (1-Tap Android + Guided iOS Sheet)
+       Auto-hidden whenever already launched as a Home Screen web app.
+       ================================================================= */
+    (function initInstallApp() {
+        const installBtn = document.getElementById("installAppBtn");
+        const installLabel = document.getElementById("installAppLabel");
+        const installBadge = document.getElementById("installAppBadge");
+        if (!installBtn) return;
+
+        // Register minimal pass-through SW so Android/Chromium fires beforeinstallprompt
+        if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
+            navigator.serviceWorker.register("./sw.js").catch(() => {});
+        }
+
+        const isStandalone =
+            (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+            window.navigator.standalone === true;
+        if (isStandalone) return;
+
+        const ua = navigator.userAgent || "";
+        const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        const isInAppBrowser = /Instagram|FBAN|FBAV|Discord|Musical_ly|BytedanceWebview|TikTok|Line\/|MicroMessenger/i.test(ua);
+        let deferredPrompt = null;
+
+        function showIosInstallModal() {
+            modalBody.innerHTML = `
+                <div class="modal-head">
+                    <div class="modal-title-row">
+                        <img src="${esc(activeEvent.appIcon180 || "Images/MusicBoxVillage/app-icon-180.png")}" alt="" style="width:46px; height:46px; border-radius:12px; border:1px solid rgba(245,196,81,0.42);">
+                        <div>
+                            <h3 class="modal-name">Add to Home Screen</h3>
+                            <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">Full-screen app experience on iOS</div>
+                        </div>
+                    </div>
+                    <button type="button" class="glass-icon-btn" id="closeModalBtn" aria-label="Close install guide" style="width:34px; height:34px;">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                    </button>
+                </div>
+                <div class="install-guide-list">
+                    <div class="install-guide-step">
+                        <span class="install-step-icon" aria-hidden="true">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+                                <polyline points="16 6 12 2 8 6"></polyline>
+                                <line x1="12" y1="2" x2="12" y2="15"></line>
+                            </svg>
+                        </span>
+                        <div><strong>1.</strong> Tap the <strong>Share</strong> button in Safari's bottom bar.</div>
+                    </div>
+                    <div class="install-guide-step">
+                        <span class="install-step-icon" aria-hidden="true">
+                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="3" width="18" height="18" rx="4"></rect>
+                                <line x1="12" y1="8" x2="12" y2="16"></line>
+                                <line x1="8" y1="12" x2="16" y2="12"></line>
+                            </svg>
+                        </span>
+                        <div><strong>2.</strong> Scroll down and tap <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.</div>
+                    </div>
+                </div>
+                ${isInAppBrowser ? `<div class="install-guide-note">It looks like you opened this inside an in-app browser. Tap the menu and choose <strong>Open in Safari</strong> first so iOS shows the Add to Home Screen option.</div>` : ""}
+            `;
+            scrim.classList.add("open");
+            modal.classList.add("open");
+            const closeBtn = document.getElementById("closeModalBtn");
+            if (closeBtn) closeBtn.addEventListener("click", closeOverlays);
+        }
+
+        if (isIOS) {
+            installBtn.style.display = "flex";
+            if (installLabel) installLabel.textContent = "Add to Home Screen";
+            if (installBadge) installBadge.textContent = "iOS";
+        }
+
+        window.addEventListener("beforeinstallprompt", (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            installBtn.style.display = "flex";
+            if (installLabel) installLabel.textContent = "Install App";
+            if (installBadge) installBadge.textContent = "1-Tap";
+        });
+
+        window.addEventListener("appinstalled", () => {
+            deferredPrompt = null;
+            installBtn.style.display = "none";
+            showToast("Installed PT Companion to Home Screen!");
+        });
+
+        installBtn.addEventListener("click", async () => {
+            closeOverlays();
+            if (deferredPrompt) {
+                try {
+                    deferredPrompt.prompt();
+                    const res = await deferredPrompt.userChoice;
+                    if (res && res.outcome === "accepted") {
+                        installBtn.style.display = "none";
+                    }
+                } catch {}
+                deferredPrompt = null;
+            } else if (isIOS) {
+                showIosInstallModal();
+            }
+        });
+    })();
 
     // Init active event metadata dynamically from event_registry.js
     const heroArtImg = document.getElementById("heroArtImg");

@@ -7,7 +7,7 @@
 
     <!-- iOS & Android Home Screen App Icons (Cropped Event Hero Art) -->
     <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black">
     <meta name="apple-mobile-web-app-title" content="PT Companion">
     <meta name="application-name" content="PT Companion">
     <meta name="theme-color" content="#0A0812">
@@ -21,10 +21,11 @@
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <noscript><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
-    <link rel="stylesheet" href="css/styles.css?v=3.0.5">
+    <link rel="stylesheet" href="css/styles.css?v=3.0.6">
 </head>
 <body>
     <div class="ambient-stage" aria-hidden="true"></div>
+    <div class="top-safe-cap" aria-hidden="true"></div>
     <canvas id="confettiCanvas" style="display:none;"></canvas>
 
     <!-- Floating Liquid-Glass Sliding Pill Navigation -->
@@ -139,6 +140,12 @@
                         <input type="range" id="bgmVolSlider" class="bgm-vol-slider" min="0" max="100" value="35" aria-label="Music volume">
                         <span id="bgmVolPct" class="tabular" style="font-size:0.74rem; font-weight:700; color:var(--text-muted); min-width:34px; text-align:right;">35%</span>
                     </div>
+
+                    <label class="bgm-bg-toggle" for="bgmBgPlayToggle">
+                        <span>Keep playing in background</span>
+                        <input type="checkbox" id="bgmBgPlayToggle" role="switch">
+                        <span class="bgm-switch-track" aria-hidden="true"></span>
+                    </label>
 
                     <div class="bgm-filter-row" id="bgmFilterRow" role="tablist" aria-label="Filter BGM category">
                         <button type="button" class="bgm-filter-chip active" data-bgm-cat="all">All</button>
@@ -350,6 +357,9 @@
         </section>
     </main>
 
+    <!-- Bottom Edge Fade Scrim (keeps scrolling cards clean behind dock & iOS Safari URL bar) -->
+    <div class="bottom-edge-scrim" aria-hidden="true"></div>
+
     <!-- Floating Liquid-Glass Bottom Materials Dock -->
     <aside class="dock-shell" id="materialsDock" aria-label="Required materials summary">
         <button type="button" class="dock-bar" id="dockToggleBtn" aria-expanded="false">
@@ -404,6 +414,10 @@
             <span>Transfer Progress</span>
             <span style="color:var(--accent-gold); font-size:0.74rem; font-weight:700;">Sync</span>
         </button>
+        <button type="button" class="drawer-link" id="installAppBtn" style="display:none;">
+            <span id="installAppLabel">Add to Home Screen</span>
+            <span id="installAppBadge" style="color:var(--accent-mint); font-size:0.74rem; font-weight:700;">App</span>
+        </button>
         <a href="ginseng.html" class="drawer-link"><span>Ginseng Pull Odds</span><span style="color:var(--text-muted);">↗</span></a>
 
         <span class="drawer-label">Helpful Play Together Links</span>
@@ -431,6 +445,6 @@
     <script src="js/music_box_village_data.js?v=3.0.0"></script>
     <script src="js/event_registry.js?v=3.0.0"></script>
     <script src="js/bgm_catalog.js?v=3.0.0"></script>
-    <script src="js/app.js?v=3.0.5"></script>
+    <script src="js/app.js?v=3.0.6"></script>
 </body>
 </html>
