@@ -746,6 +746,7 @@ input[type="number"] { -moz-appearance: textfield; }
     max-width: 1140px;
     margin: 12px auto 0;
     padding: 0 20px;
+    overflow-x: clip;
 }
 
 .hero-card {
@@ -1017,6 +1018,26 @@ input[type="number"] { -moz-appearance: textfield; }
     align-items: center;
     gap: 8px;
     flex-wrap: wrap;
+}
+
+/* Single-row swipeable horizontal strip for Materials & Lore filters */
+#loreFilterGroup {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 8px;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 2px 0;
+}
+
+#loreFilterGroup::-webkit-scrollbar {
+    display: none;
+}
+
+#loreFilterGroup .action-chip {
+    flex: 0 0 auto;
 }
 
 .search-pill-wrap {
@@ -2327,9 +2348,15 @@ input[type="number"] { -moz-appearance: textfield; }
 }
 
 @media (max-width: 600px) {
+    .ambient-stage {
+        background:
+            radial-gradient(480px 420px at 8% 12%, rgba(230, 80, 100, 0.17) 0%, transparent 68%),
+            radial-gradient(500px 440px at 94% 10%, rgba(245, 196, 81, 0.13) 0%, transparent 68%),
+            radial-gradient(460px 420px at 52% 106%, rgba(124, 58, 237, 0.13) 0%, transparent 70%);
+    }
     .nav-shell {
         padding: calc(env(safe-area-inset-top, 0px) + 10px) 12px 6px;
-        background: linear-gradient(180deg, rgba(10, 8, 18, 0.98) 0%, rgba(10, 8, 18, 0.86) 80%, transparent 100%);
+        background: linear-gradient(180deg, #0A0812 0%, #0A0812 45%, rgba(10, 8, 18, 0.86) 80%, transparent 100%);
     }
     .pill-nav-rail {
         backdrop-filter: blur(10px);
@@ -2382,11 +2409,21 @@ input[type="number"] { -moz-appearance: textfield; }
     }
     .sub-pill-btn svg { display: none; }
 
-    /* Single-row mobile utility bar with expandable Search pill */
-    .toolbar-controls {
+    /* Single-row mobile utility bar with expandable Search pill (Calculator) */
+    #calcToolbarControls {
         width: 100%;
         flex-wrap: nowrap;
         gap: 6px;
+    }
+
+    /* Full-bleed swipeable single-row Lore filter strip with subtle right fade */
+    #loreFilterGroup {
+        gap: 6px;
+        margin: 0 -14px;
+        padding: 2px 28px 2px 14px;
+        width: calc(100% + 28px);
+        mask-image: linear-gradient(90deg, black 0%, black 90%, transparent 100%);
+        -webkit-mask-image: linear-gradient(90deg, black 0%, black 90%, transparent 100%);
     }
     .label-desktop { display: none; }
     .label-mobile { display: inline; }
@@ -2411,21 +2448,21 @@ input[type="number"] { -moz-appearance: textfield; }
     }
 
     /* Expanded Search Mode on Mobile (#8 Search Expand) */
-    .toolbar-controls.search-open .action-chip,
-    .toolbar-controls.search-open .sort-pill {
+    #calcToolbarControls.search-open .action-chip,
+    #calcToolbarControls.search-open .sort-pill {
         display: none;
     }
-    .toolbar-controls.search-open .search-pill-wrap {
+    #calcToolbarControls.search-open .search-pill-wrap {
         flex: 1 1 100%;
     }
-    .toolbar-controls.search-open .search-expand-btn {
+    #calcToolbarControls.search-open .search-expand-btn {
         position: absolute;
         left: 2px;
         border: none;
         background: transparent;
         pointer-events: none;
     }
-    .toolbar-controls.search-open .search-pill-input {
+    #calcToolbarControls.search-open .search-pill-input {
         width: 100%;
         height: 36px;
         opacity: 1;
@@ -2433,7 +2470,7 @@ input[type="number"] { -moz-appearance: textfield; }
         border-width: 1px;
         pointer-events: auto;
     }
-    .toolbar-controls.search-open .search-close-btn {
+    #calcToolbarControls.search-open .search-close-btn {
         display: inline-flex;
     }
 

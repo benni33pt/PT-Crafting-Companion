@@ -1377,6 +1377,7 @@
         if (!btn) return;
         state.loreFilter = btn.dataset.loreFilter;
         document.querySelectorAll("[data-lore-filter]").forEach(b => b.classList.toggle("is-on", b === btn));
+        btn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
         renderLore();
     });
 
