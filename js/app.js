@@ -692,33 +692,31 @@
 
             return `
                 <article class="craft-card ${goal > 0 ? "has-qty" : ""} ${allDone ? "is-all-crafted" : ""} ${item.type === "pet" ? "is-pet" : ""}" data-id="${esc(item.id)}">
-                    <div class="craft-card-top" data-inspect-item="${esc(item.id)}">
-                        <div class="sprite-pedestal">
-                            <img src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy" decoding="async">
+                    <div class="craft-stage" data-inspect-item="${esc(item.id)}">
+                        <div class="craft-stage-badges">
+                            <span class="meta-tag stage-pill tabular">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>
+                                ${esc(fmtDuration(item.timeMinutes))}
+                            </span>
+                            <span class="meta-tag key-tag stage-pill tabular">${keys.toLocaleString()} Keys</span>
                         </div>
-                        <div class="craft-meta">
-                            <h3 class="craft-name">${esc(item.name)}</h3>
-                            <div class="craft-badges">
-                                <span class="meta-tag tabular">
-                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>
-                                    ${esc(fmtDuration(item.timeMinutes))}
-                                </span>
-                                <span class="meta-tag key-tag tabular">${keys.toLocaleString()} Keys</span>
-                            </div>
-                        </div>
+                        <img class="craft-stage-img" src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy" decoding="async">
                     </div>
 
-                    <div class="mat-preview-row">
-                        ${otherMats.map(([mName, mAmt]) => {
-                            const g = glossaryMap.get(mName);
-                            return `
-                                <span class="mat-mini-chip tabular" data-open-material="${esc(mName)}" title="Tap to track owned ${esc(mName)}">
-                                    ${g && g.image ? `<img src="${esc(g.image)}" alt="" loading="lazy" decoding="async">` : ""}
-                                    <span>${esc(mName)}</span>
-                                    <strong style="color:var(--text-primary);">×${mAmt}</strong>
-                                </span>
-                            `;
-                        }).join("")}
+                    <div class="craft-body">
+                        <h3 class="craft-name" data-inspect-item="${esc(item.id)}">${esc(item.name)}</h3>
+                        <div class="mat-preview-row">
+                            ${otherMats.map(([mName, mAmt]) => {
+                                const g = glossaryMap.get(mName);
+                                return `
+                                    <span class="mat-mini-chip tabular" data-open-material="${esc(mName)}" title="Tap to track owned ${esc(mName)}">
+                                        ${g && g.image ? `<img src="${esc(g.image)}" alt="" loading="lazy" decoding="async">` : ""}
+                                        <span>${esc(mName)}</span>
+                                        <strong style="color:var(--text-primary);">×${mAmt}</strong>
+                                    </span>
+                                `;
+                            }).join("")}
+                        </div>
                     </div>
 
                     <div class="craft-footer">
@@ -745,6 +743,8 @@
                 </article>
             `;
         }).join("");
+        clearMobileScrollSheen();
+        requestAnimationFrame(updateMobileScrollSheen);
     }
 
     /* =================================================================
@@ -823,7 +823,9 @@
                             return `
                                 <div class="checklist-row ${complete ? "is-complete" : ""}" data-check-item="${esc(item.id)}" role="button" tabindex="0" aria-pressed="${complete}" aria-label="${esc(item.name)}: ${done} of ${goal} crafted">
                                     <div class="checklist-left">
-                                        <img src="${esc(item.image)}" alt="${esc(item.name)}" data-inspect-item="${esc(item.id)}">
+                                        <span class="checklist-thumb" data-inspect-item="${esc(item.id)}">
+                                            <img src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy" decoding="async">
+                                        </span>
                                         <div>
                                             <div class="checklist-name">${esc(item.name)}</div>
                                             <div class="checklist-sub tabular" data-row-sub="${esc(item.id)}">
@@ -1018,7 +1020,7 @@
                         const owned = !sec.isCraft ? (state.owned[entry.name] || 0) : 0;
                         return `
                             <article class="lore-card" ${sec.isCraft ? `data-inspect-item="${esc(entry.id)}"` : `data-open-material="${esc(entry.name)}"`} role="button" tabindex="0">
-                                ${entry.image ? `<img src="${esc(entry.image)}" alt="${esc(entry.name)}" loading="lazy">` : ""}
+                                ${entry.image ? `<div class="lore-pedestal ${sec.key === "ev_pets" ? "is-pet" : ""}"><img src="${esc(entry.image)}" alt="${esc(entry.name)}" loading="lazy" decoding="async"></div>` : ""}
                                 <div style="min-width:0; flex:1;">
                                     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
                                         <div style="font-family:var(--font-display); font-weight:600; font-size:0.98rem;">${esc(entry.name)}</div>
@@ -1034,6 +1036,8 @@
                 </div>
             `;
         }).join("");
+        clearMobileScrollSheen();
+        requestAnimationFrame(updateMobileScrollSheen);
     }
 
     /* =================================================================
@@ -1059,21 +1063,17 @@
         const qty = state.quantities[item.id] || 0;
 
         document.getElementById("modalBody").innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:14px;">
-                <div style="display:flex; align-items:center; gap:14px;">
-                    <div class="sprite-pedestal" style="width:74px; height:74px;">
-                        <img src="${esc(item.image)}" alt="${esc(item.name)}">
-                    </div>
-                    <div>
-                        <h2 style="margin:0 0 6px; font-family:var(--font-display); font-size:1.25rem;">${esc(item.name)}</h2>
-                        <span class="meta-tag tabular">${esc(fmtDuration(item.timeMinutes))} craft time</span>
-                    </div>
+            <button type="button" class="glass-icon-btn modal-close-corner" id="modalCloseBtn" aria-label="Close modal">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+            <div class="modal-hero">
+                <div class="modal-sprite-pedestal ${item.type === "pet" ? "is-pet" : ""}">
+                    <img src="${esc(item.image)}" alt="${esc(item.name)}">
                 </div>
-                <button type="button" class="glass-icon-btn" id="modalCloseBtn" aria-label="Close modal" style="width:34px; height:34px;">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                </button>
+                <h2 class="modal-hero-title">${esc(item.name)}</h2>
+                <span class="meta-tag tabular">${esc(fmtDuration(item.timeMinutes))} craft time</span>
             </div>
-            ${item.lore ? `<p style="margin:14px 0; font-size:0.88rem; line-height:1.55; color:var(--text-secondary);">"${esc(item.lore)}"</p>` : ""}
+            ${item.lore ? `<p class="modal-lore-quote">"${esc(item.lore)}"</p>` : ""}
             <div class="drawer-label" style="margin-bottom:8px;">Required Materials (Tap any to track owned stock)</div>
             <div style="display:grid; gap:7px;">
                 ${Object.entries(item.mats || {}).map(([mName, amt]) => {
@@ -1126,21 +1126,17 @@
         const steps = isLarge ? [-500, 100, 500, 1000] : [-5, -1, 1, 5];
 
         document.getElementById("modalBody").innerHTML = `
-            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:14px;">
-                <div style="display:flex; align-items:center; gap:14px;">
-                    <div class="sprite-pedestal" style="width:74px; height:74px;">
-                        ${entry.image ? `<img src="${esc(entry.image)}" alt="${esc(entry.name)}">` : ""}
-                    </div>
-                    <div>
-                        <h2 style="margin:0 0 6px; font-family:var(--font-display); font-size:1.25rem;">${esc(entry.name)}</h2>
-                        ${entry.source ? `<span class="lore-source" style="margin:0;">${esc(entry.source)}</span>` : ""}
-                    </div>
+            <button type="button" class="glass-icon-btn modal-close-corner" id="modalCloseBtn" aria-label="Close modal">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+            <div class="modal-hero">
+                <div class="modal-sprite-pedestal">
+                    ${entry.image ? `<img src="${esc(entry.image)}" alt="${esc(entry.name)}">` : ""}
                 </div>
-                <button type="button" class="glass-icon-btn" id="modalCloseBtn" aria-label="Close modal" style="width:34px; height:34px;">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
-                </button>
+                <h2 class="modal-hero-title">${esc(entry.name)}</h2>
+                ${entry.source ? `<span class="lore-source" style="margin:0;">${esc(entry.source)}</span>` : ""}
             </div>
-            ${entry.lore ? `<p style="margin:14px 0 0; font-size:0.88rem; line-height:1.55; color:var(--text-secondary);">"${esc(entry.lore)}"</p>` : ""}
+            ${entry.lore ? `<p class="modal-lore-quote">"${esc(entry.lore)}"</p>` : ""}
 
             <div class="modal-control-box">
                 <div style="font-size:0.86rem; font-weight:700;">Owned in Bag</div>
@@ -1272,6 +1268,10 @@
                 if (activeLoreBtn) lorePill.positionTo(activeLoreBtn, false);
             });
         }
+        requestAnimationFrame(() => {
+            updateScrollTopButton();
+            updateMobileScrollSheen();
+        });
     }
 
     primaryRail.addEventListener("click", e => {
@@ -1424,6 +1424,99 @@
         card.style.setProperty("--mx", `${e.clientX - rect.left}px`);
         card.style.setProperty("--my", `${e.clientY - rect.top}px`);
     }, { passive: true });
+
+    // Mobile Scroll-Center Focal Sheen (single-column touch phones only) + Smart Floating Jump-to-Top
+    const scrollTopBtn = document.getElementById("scrollTopBtn");
+    const brandScrollTopBtn = document.getElementById("brandScrollTopBtn");
+    const mobileSheenMedia = window.matchMedia("(hover: none) and (pointer: coarse) and (max-width: 600px)");
+    const reducedMotionMedia = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let activeScrollLitCard = null;
+    let scrollFramePending = false;
+
+    function smoothScrollToTop() {
+        window.scrollTo({
+            top: 0,
+            behavior: reducedMotionMedia.matches ? "auto" : "smooth"
+        });
+    }
+
+    function updateScrollTopButton() {
+        if (!scrollTopBtn) return;
+        const allowedTab = state.tab === "calculator" || state.tab === "checklist" || state.tab === "lore";
+        const dockOpen = dockEl && dockEl.classList.contains("open");
+        const shouldShow = allowedTab && !dockOpen && window.scrollY > 360;
+        scrollTopBtn.classList.toggle("visible", shouldShow);
+    }
+
+    function clearMobileScrollSheen() {
+        if (activeScrollLitCard) {
+            activeScrollLitCard.classList.remove("is-scroll-lit");
+            activeScrollLitCard = null;
+        }
+    }
+
+    function updateMobileScrollSheen() {
+        if (!mobileSheenMedia.matches) {
+            clearMobileScrollSheen();
+            return;
+        }
+        const selector = state.tab === "calculator"
+            ? "#calculatorGrid .craft-card"
+            : (state.tab === "lore" ? "#loreSectionsContainer .lore-card" : null);
+        if (!selector) {
+            clearMobileScrollSheen();
+            return;
+        }
+        const cards = document.querySelectorAll(selector);
+        if (!cards.length) {
+            clearMobileScrollSheen();
+            return;
+        }
+
+        const focusY = window.innerHeight * 0.44;
+        const maxDist = window.innerHeight * 0.30;
+        let bestCard = null;
+        let bestDist = Infinity;
+
+        for (let i = 0; i < cards.length; i++) {
+            const rect = cards[i].getBoundingClientRect();
+            if (rect.bottom < 80 || rect.top > window.innerHeight - 60) continue;
+            const center = rect.top + rect.height * 0.5;
+            const dist = Math.abs(center - focusY);
+            if (dist < bestDist) {
+                bestDist = dist;
+                bestCard = cards[i];
+            }
+        }
+
+        if (bestDist > maxDist) bestCard = null;
+        if (bestCard !== activeScrollLitCard) {
+            if (activeScrollLitCard) activeScrollLitCard.classList.remove("is-scroll-lit");
+            activeScrollLitCard = bestCard;
+            if (activeScrollLitCard) activeScrollLitCard.classList.add("is-scroll-lit");
+        }
+    }
+
+    function onViewportScroll() {
+        if (scrollFramePending) return;
+        scrollFramePending = true;
+        requestAnimationFrame(() => {
+            scrollFramePending = false;
+            updateScrollTopButton();
+            updateMobileScrollSheen();
+        });
+    }
+
+    window.addEventListener("scroll", onViewportScroll, { passive: true });
+    window.addEventListener("resize", onViewportScroll, { passive: true });
+    if (mobileSheenMedia.addEventListener) {
+        mobileSheenMedia.addEventListener("change", () => {
+            if (!mobileSheenMedia.matches) clearMobileScrollSheen();
+            else updateMobileScrollSheen();
+        });
+    }
+    if (scrollTopBtn) scrollTopBtn.addEventListener("click", smoothScrollToTop);
+    if (brandScrollTopBtn) brandScrollTopBtn.addEventListener("click", smoothScrollToTop);
 
     // Toolbar actions (including mobile Search Expand pill)
     const calcToolbarControls = document.getElementById("calcToolbarControls");
@@ -1669,6 +1762,7 @@
         const open = dockEl.classList.toggle("open");
         dockToggleBtn.setAttribute("aria-expanded", String(open));
         document.getElementById("dockToggleText").textContent = open ? "Hide" : "Materials";
+        updateScrollTopButton();
     });
 
     document.getElementById("drawerOpenBtn").addEventListener("click", () => {
@@ -1950,6 +2044,23 @@
     let fadeRaf = null;
     let mediaSessionBound = false;
 
+    function supportsProgrammaticVolume() {
+        const ua = navigator.userAgent || "";
+        const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+        if (isIOS) return false;
+        try {
+            const probe = document.createElement("audio");
+            probe.volume = 0.5;
+            return Math.abs(probe.volume - 0.5) < 0.05;
+        } catch {
+            return true;
+        }
+    }
+    const canControlVolume = supportsProgrammaticVolume();
+    if (!canControlVolume && bgmPopover) {
+        bgmPopover.classList.add("no-volume-slider");
+    }
+
     if (bgmBgPlayToggle) {
         bgmBgPlayToggle.checked = bgmBackgroundPlay;
     }
@@ -1963,9 +2074,9 @@
 
     function fadeAudioTo(targetVol, durationMs, onComplete) {
         cancelAudioFade();
-        // Never block audio state transitions on requestAnimationFrame when backgrounded/locked
-        if (document.hidden || durationMs <= 0) {
-            bgmAudio.volume = Math.max(0, Math.min(1, targetVol));
+        // Skip rAF fades when backgrounded/locked or on iOS where audio.volume is OS-locked read-only
+        if (!canControlVolume || document.hidden || durationMs <= 0) {
+            if (canControlVolume) bgmAudio.volume = Math.max(0, Math.min(1, targetVol));
             if (onComplete) onComplete();
             return;
         }
@@ -2078,7 +2189,7 @@
     function startBgm(immediate = false) {
         if (!currentTrack) return;
         cancelAudioFade();
-        const instant = immediate || document.hidden;
+        const instant = immediate || document.hidden || !canControlVolume;
         if (bgmAudio.getAttribute("data-loaded-src") !== currentTrack.src) {
             bgmAudio.src = currentTrack.src;
             bgmAudio.setAttribute("data-loaded-src", currentTrack.src);
@@ -2109,9 +2220,9 @@
         isBgmPlaying = false;
         syncMediaSessionPlaybackState();
         renderBgmUI();
-        if (immediate || document.hidden) {
+        if (immediate || document.hidden || !canControlVolume) {
             bgmAudio.pause();
-            bgmAudio.volume = bgmVolume;
+            if (canControlVolume) bgmAudio.volume = bgmVolume;
             return;
         }
         fadeAudioTo(0, 220, () => {
@@ -2136,7 +2247,7 @@
         }
 
         if (autoStart || isBgmPlaying) {
-            if (immediate || document.hidden) {
+            if (immediate || document.hidden || !canControlVolume) {
                 cancelAudioFade();
                 bgmAudio.pause();
                 startBgm(true);
@@ -2401,6 +2512,8 @@
     updateCountdown();
     setInterval(() => { updateCountdown(); renderDockAndBadge(); }, 60000);
     syncAll();
+    updateScrollTopButton();
+    requestAnimationFrame(updateMobileScrollSheen);
 
     function syncPillsInitial() {
         const activeNav = primaryRail.querySelector(".pill-nav-btn.active");

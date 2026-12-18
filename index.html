@@ -21,7 +21,7 @@
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <noscript><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
-    <link rel="stylesheet" href="css/styles.css?v=3.0.6">
+    <link rel="stylesheet" href="css/styles.css?v=3.0.7">
 </head>
 <body>
     <div class="ambient-stage" aria-hidden="true"></div>
@@ -39,10 +39,10 @@
                         <line x1="4" y1="17" x2="20" y2="17"></line>
                     </svg>
                 </button>
-                <div class="brand-chip">
+                <button type="button" class="brand-chip" id="brandScrollTopBtn" aria-label="Scroll to top">
                     <img src="Images/MusicBoxVillage/app-icon-180.png" alt="" class="brand-mark">
                     <span class="brand-name">PT Companion</span>
-                </div>
+                </button>
             </div>
 
             <!-- Centered Liquid-Glass Tap Pill Glide Rail -->
@@ -360,6 +360,14 @@
     <!-- Bottom Edge Fade Scrim (keeps scrolling cards clean behind dock & iOS Safari URL bar) -->
     <div class="bottom-edge-scrim" aria-hidden="true"></div>
 
+    <!-- Smart Floating Liquid-Glass Jump-to-Top Button (Calculator, Checklist & Lore) -->
+    <button type="button" class="scroll-top-btn" id="scrollTopBtn" aria-label="Jump to top" title="Back to top">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="19" x2="12" y2="5"></line>
+            <polyline points="5 12 12 5 19 12"></polyline>
+        </svg>
+    </button>
+
     <!-- Floating Liquid-Glass Bottom Materials Dock -->
     <aside class="dock-shell" id="materialsDock" aria-label="Required materials summary">
         <button type="button" class="dock-bar" id="dockToggleBtn" aria-expanded="false">
@@ -445,6 +453,6 @@
     <script src="js/music_box_village_data.js?v=3.0.0"></script>
     <script src="js/event_registry.js?v=3.0.0"></script>
     <script src="js/bgm_catalog.js?v=3.0.0"></script>
-    <script src="js/app.js?v=3.0.6"></script>
+    <script src="js/app.js?v=3.0.7"></script>
 </body>
 </html>
