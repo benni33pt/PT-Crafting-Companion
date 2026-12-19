@@ -2196,6 +2196,19 @@
        ================================================================= */
     const openSummaryCardBtn = document.getElementById("openSummaryCardBtn");
     const summaryImageCache = new Map();
+    let selectedSummaryBackdropId = null;
+
+    function getSummaryBackdrops() {
+        if (Array.isArray(activeEvent.summaryBackdrops) && activeEvent.summaryBackdrops.length) {
+            return activeEvent.summaryBackdrops;
+        }
+        return [{
+            id: "default",
+            label: "Event Hero",
+            image: activeEvent.summaryImage || activeEvent.heroImage,
+            posY: activeEvent.summaryPosY != null ? activeEvent.summaryPosY : 0.68
+        }];
+    }
 
     function loadCanvasImage(src) {
         if (!src) return Promise.resolve(null);
@@ -2257,7 +2270,7 @@
         return `${cut}…`;
     }
 
-    async function renderSummaryCardCanvas(canvas) {
+    async function renderSummaryCardCanvas(canvas, backdrop) {
         if (!canvas) return;
         const ctx = canvas.getContext("2d");
         const W = 1080;
@@ -2316,9 +2329,11 @@
         const totalFurnCrafts = craftedFurn.reduce((s, f) => s + f.count, 0);
         const totalPetCrafts = craftedPets.reduce((s, p) => s + p.count, 0);
 
-        // Preload all needed images in parallel (summaryImage falls back cleanly to heroImage)
-        const activeBgSrc = activeEvent.summaryImage || activeEvent.heroImage;
-        const activePosY = activeEvent.summaryPosY != null ? activeEvent.summaryPosY : 0.65;
+        // Preload all needed images in parallel (backdrop -> summaryImage -> heroImage fallback)
+        const activeBgSrc = (backdrop && backdrop.image) || activeEvent.summaryImage || activeEvent.heroImage;
+        const activePosY = (backdrop && backdrop.posY != null)
+            ? backdrop.posY
+            : (activeEvent.summaryPosY != null ? activeEvent.summaryPosY : 0.68);
         const urls = new Set([
             activeBgSrc,
             activeEvent.eventEmblem || activeEvent.appIcon512,
@@ -2660,7 +2675,21 @@
     function openSummaryExportModal() {
         inspectedItemId = null;
         inspectedMaterialName = null;
-        const canNativeShare = typeof navigator !== "undefined" && typeof navigator.share === "function" && typeof navigator.canShare === "function";
+        const backdrops = getSummaryBackdrops();
+        if (!selectedSummaryBackdropId || !backdrops.some(b => b.id === selectedSummaryBackdropId)) {
+            selectedSummaryBackdropId = backdrops[0].id;
+        }
+        const safeSlug = (activeEvent.name || "Event").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "");
+        const fileName = `${safeSlug}-Summary.png`;
+
+        // Detect mobile/OS Web Share with file support so tapping primary opens native Share Sheet (Photos/Discord/Files)
+        let supportsFileShare = false;
+        try {
+            if (typeof navigator !== "undefined" && typeof navigator.share === "function" && typeof navigator.canShare === "function") {
+                const probe = new File([new Uint8Array([137, 80, 78, 71])], "test.png", { type: "image/png" });
+                supportsFileShare = navigator.canShare({ files: [probe] });
+            }
+        } catch {}
 
         document.getElementById("modalBody").innerHTML = `
             <div class="summary-modal-head">
@@ -2669,28 +2698,43 @@
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                 </button>
             </div>
+            ${backdrops.length > 1 ? `
+                <div class="summary-backdrop-pills" id="summaryThemePills" role="tablist" aria-label="Summary card banner">
+                    ${backdrops.map(b => `
+                        <button type="button" role="tab" aria-selected="${b.id === selectedSummaryBackdropId}" class="summary-theme-chip ${b.id === selectedSummaryBackdropId ? "active" : ""}" data-summary-bg="${esc(b.id)}">${esc(b.label)}</button>
+                    `).join("")}
+                </div>
+            ` : ""}
             <div class="summary-canvas-frame">
-                <canvas id="summaryCardCanvas" class="summary-canvas-preview" width="1080" height="1272"></canvas>
+                <canvas id="summaryCardCanvas" class="summary-canvas-preview" width="1080" height="1308"></canvas>
             </div>
             <div class="summary-export-actions">
-                <button type="button" class="summary-export-btn primary" id="downloadSummaryBtn">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                        <polyline points="7 10 12 15 17 10"></polyline>
-                        <line x1="12" y1="15" x2="12" y2="3"></line>
-                    </svg>
-                    <span>Save PNG</span>
-                </button>
-                ${canNativeShare ? `
-                    <button type="button" class="summary-export-btn" id="shareSummaryBtn">
+                ${supportsFileShare ? `
+                    <button type="button" class="summary-export-btn primary" id="shareSummaryBtn">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
                             <polyline points="16 6 12 2 8 6"></polyline>
                             <line x1="12" y1="2" x2="12" y2="15"></line>
                         </svg>
-                        <span>Share</span>
+                        <span>Share / Save Image</span>
                     </button>
-                ` : ""}
+                    <button type="button" class="summary-export-icon-btn" id="downloadSummaryBtn" aria-label="Download PNG file" title="Download PNG file">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                    </button>
+                ` : `
+                    <button type="button" class="summary-export-btn primary" id="downloadSummaryBtn">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                        <span>Save PNG</span>
+                    </button>
+                `}
             </div>
         `;
 
@@ -2698,28 +2742,68 @@
         scrim.classList.add("open");
 
         const canvas = document.getElementById("summaryCardCanvas");
-        renderSummaryCardCanvas(canvas);
+        const activeBg = () => backdrops.find(b => b.id === selectedSummaryBackdropId) || backdrops[0];
+
+        // Pre-build the PNG File right after each render so iOS navigator.share() fires synchronously on tap!
+        let cachedPngBlob = null;
+        let cachedPngFile = null;
+        let renderSeq = 0;
+
+        async function renderAndPrepareShare() {
+            const seq = ++renderSeq;
+            cachedPngBlob = null;
+            cachedPngFile = null;
+            await renderSummaryCardCanvas(canvas, activeBg());
+            if (seq !== renderSeq) return;
+            canvas.toBlob((blob) => {
+                if (seq !== renderSeq || !blob) return;
+                cachedPngBlob = blob;
+                try {
+                    cachedPngFile = new File([blob], fileName, { type: "image/png" });
+                } catch {}
+            }, "image/png");
+        }
+
+        renderAndPrepareShare();
 
         document.getElementById("modalCloseBtn").addEventListener("click", closeOverlays);
 
-        const safeSlug = (activeEvent.name || "Event").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "");
-        const fileName = `${safeSlug}-Summary.png`;
+        const themePills = document.getElementById("summaryThemePills");
+        if (themePills) {
+            themePills.addEventListener("click", (e) => {
+                const btn = e.target.closest("[data-summary-bg]");
+                if (!btn) return;
+                selectedSummaryBackdropId = btn.dataset.summaryBg;
+                themePills.querySelectorAll("[data-summary-bg]").forEach(b => {
+                    const active = b === btn;
+                    b.classList.toggle("active", active);
+                    b.setAttribute("aria-selected", String(active));
+                });
+                renderAndPrepareShare();
+            });
+        }
+
+        function triggerDirectDownload(blob) {
+            if (!blob) return;
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = fileName;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 4000);
+            showToast("Saved Event Summary PNG!");
+        }
 
         const dlBtn = document.getElementById("downloadSummaryBtn");
         dlBtn.addEventListener("click", () => {
             try {
-                canvas.toBlob((blob) => {
-                    if (!blob) return;
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement("a");
-                    a.href = url;
-                    a.download = fileName;
-                    document.body.appendChild(a);
-                    a.click();
-                    a.remove();
-                    setTimeout(() => URL.revokeObjectURL(url), 4000);
-                    showToast("Saved Event Summary PNG!");
-                }, "image/png");
+                if (cachedPngBlob) {
+                    triggerDirectDownload(cachedPngBlob);
+                    return;
+                }
+                canvas.toBlob((blob) => triggerDirectDownload(blob), "image/png");
             } catch {
                 showToast("Could not export PNG in this browser");
             }
@@ -2728,22 +2812,30 @@
         const shareBtn = document.getElementById("shareSummaryBtn");
         if (shareBtn) {
             shareBtn.addEventListener("click", () => {
+                // Synchronous user-gesture invocation on iOS Safari using pre-built File!
+                if (cachedPngFile) {
+                    navigator.share({
+                        files: [cachedPngFile],
+                        title: `${activeEvent.name} Summary`
+                    }).catch((err) => {
+                        if (err && err.name === "AbortError") return;
+                        triggerDirectDownload(cachedPngBlob);
+                    });
+                    return;
+                }
+                // Fallback if user tapped before pre-build finished
                 canvas.toBlob(async (blob) => {
                     if (!blob) return;
                     try {
                         const file = new File([blob], fileName, { type: "image/png" });
-                        if (navigator.canShare && navigator.canShare({ files: [file] })) {
-                            await navigator.share({
-                                title: `${activeEvent.name} Summary`,
-                                text: `My ${activeEvent.name} crafting summary on PT Companion`,
-                                files: [file]
-                            });
-                            return;
-                        }
+                        await navigator.share({
+                            files: [file],
+                            title: `${activeEvent.name} Summary`
+                        });
                     } catch (err) {
                         if (err && err.name === "AbortError") return;
+                        triggerDirectDownload(blob);
                     }
-                    dlBtn.click();
                 }, "image/png");
             });
         }

@@ -24,6 +24,11 @@ const PT_EVENTS = [
         eventPeriod: "Dec 10 – Dec 27, 2026",
         summaryImage: "Images/MusicBoxVillage/card-snowman.png",
         summaryPosY: 0.95,
+        summaryBackdrops: [
+            { id: "snowman", label: "Key Snowman", image: "Images/MusicBoxVillage/card-snowman.png", posY: 0.95 },
+            { id: "hero", label: "Village Hero", image: "Images/MusicBoxVillage/MusicBoxVillage.png", posY: 0.72 },
+            { id: "ballerina", label: "Ballerina Stage", image: "Images/MusicBoxVillage/card-ballerina.png", posY: 0.24 }
+        ],
         summaryBuckets: [
             { label: "CRITTERS USED", color: "#FF7B93", sourceKey: "critters" },
             { label: "RELICS USED", color: "#F4B46C", sourceKey: "excavation" }

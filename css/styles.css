@@ -3128,6 +3128,26 @@ input[type="number"] { -moz-appearance: textfield; }
     color: var(--accent-mint);
 }
 
+.drawer-disclaimer {
+    margin: 4px 2px 0;
+    font-size: 0.66rem;
+    line-height: 1.42;
+    color: var(--text-muted);
+    opacity: 0.72;
+}
+
+.site-disclaimer {
+    margin: 26px auto 0;
+    padding: 14px 12px 4px;
+    max-width: 66ch;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    text-align: center;
+    font-size: 0.72rem;
+    line-height: 1.5;
+    color: var(--text-muted);
+    opacity: 0.70;
+}
+
 .modal-card {
     position: fixed;
     top: 50%; left: 50%;
@@ -3238,19 +3258,24 @@ input[type="number"] { -moz-appearance: textfield; }
     display: flex;
     align-items: center;
     gap: 6px;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     margin-bottom: 12px;
 }
 
 .summary-theme-chip {
-    height: 30px;
-    padding: 0 12px;
+    flex: 1 1 0;
+    min-width: 0;
+    height: 32px;
+    padding: 0 8px;
     border-radius: var(--radius-pill);
     border: 1px solid rgba(255, 255, 255, 0.11);
     background: rgba(255, 255, 255, 0.045);
     color: var(--text-secondary);
-    font-size: 0.75rem;
+    font-size: 0.73rem;
     font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
 }
 
@@ -3319,6 +3344,28 @@ input[type="number"] { -moz-appearance: textfield; }
 .summary-export-btn.primary:hover {
     background: rgba(245, 196, 81, 0.25);
 }
+
+.summary-export-icon-btn {
+    flex: 0 0 42px;
+    width: 42px;
+    height: 40px;
+    border-radius: var(--radius-pill);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 160ms ease, border-color 160ms ease, color 160ms ease, transform 140ms ease;
+}
+
+.summary-export-icon-btn:hover {
+    background: rgba(255, 255, 255, 0.13);
+    border-color: var(--border-specular);
+    color: var(--text-primary);
+}
+
+.summary-export-icon-btn:active { transform: scale(0.95); }
 
 .modal-control-box {
     margin-top: 16px;
