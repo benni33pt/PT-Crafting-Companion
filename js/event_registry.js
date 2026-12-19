@@ -20,6 +20,14 @@ const PT_EVENTS = [
         heroCompactPosition: "center 56%",
         bgmId: "music_box_village",
         appIcon512: "Images/MusicBoxVillage/app-icon-512.png",
+        eventEmblem: "Images/MusicBoxVillage/event-emblem.png",
+        eventPeriod: "Dec 10 – Dec 27, 2026",
+        summaryImage: "Images/MusicBoxVillage/card-snowman.png",
+        summaryPosY: 0.95,
+        summaryBuckets: [
+            { label: "CRITTERS USED", color: "#FF7B93", sourceKey: "critters" },
+            { label: "RELICS USED", color: "#F4B46C", sourceKey: "excavation" }
+        ],
         statusLabel: "Active Seasonal Event",
         // Official event end: December 27, 2026 at 23:59 UTC (Notice #8586)
         endUtcISO: "2026-12-27T23:59:59Z",

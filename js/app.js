@@ -653,16 +653,16 @@
     }
 
     /* =================================================================
-       RENDER: CALCULATOR TAB
+       RENDER: CALCULATOR TAB (Cross-Workshop Search)
        ================================================================= */
     function renderCalculator() {
-        document.getElementById("furnitureCountBadge").textContent = dataset.items.length;
-        document.getElementById("petsCountBadge").textContent = dataset.pets.length;
-
-        let list = state.category === "furniture" ? [...dataset.items] : [...dataset.pets];
         const qText = state.search.trim().toLowerCase();
+        const isCrossSearch = qText.length > 0;
+        let list = isCrossSearch
+            ? [...allItems]
+            : (state.category === "furniture" ? [...dataset.items] : [...dataset.pets]);
 
-        if (qText) {
+        if (isCrossSearch) {
             list = list.filter(it =>
                 it.name.toLowerCase().includes(qText) ||
                 Object.keys(it.mats || {}).some(m => m.toLowerCase().includes(qText))
@@ -679,16 +679,21 @@
 
         const grid = document.getElementById("calculatorGrid");
         if (!list.length) {
-            grid.innerHTML = `<div class="section-card" style="grid-column:1/-1; text-align:center; color:var(--text-muted);">${state.selectedOnly ? "No queued items in this workshop yet. Toggle Selected Only off to browse all crafts." : "No matching crafts found."}</div>`;
+            grid.innerHTML = `<div class="section-card" style="grid-column:1/-1; text-align:center; color:var(--text-muted);">${state.selectedOnly ? "No queued items match your filter yet. Toggle Selected off to browse all crafts." : "No matching crafts found across any workshop."}</div>`;
             return;
         }
 
-        grid.innerHTML = list.map(item => {
+        const bannerHtml = isCrossSearch
+            ? `<div class="search-scope-banner"><span>Searching <strong>all workshops</strong> for "${esc(state.search.trim())}"</span><span class="tabular"><strong>${list.length}</strong> ${list.length === 1 ? "match" : "matches"}</span></div>`
+            : "";
+
+        grid.innerHTML = bannerHtml + list.map(item => {
             const goal = state.quantities[item.id] || 0;
             const done = Math.min(goal, state.completed[item.id] || 0);
             const allDone = goal > 0 && done >= goal;
             const keys = (item.mats && item.mats[activeEvent.eventCurrency]) || 0;
             const otherMats = Object.entries(item.mats || {}).filter(([m]) => m !== activeEvent.eventCurrency);
+            const wsName = item.type === "pet" ? activeEvent.petWorkshopTitle : activeEvent.workshopTitle;
 
             return `
                 <article class="craft-card ${goal > 0 ? "has-qty" : ""} ${allDone ? "is-all-crafted" : ""} ${item.type === "pet" ? "is-pet" : ""}" data-id="${esc(item.id)}">
@@ -704,6 +709,7 @@
                     </div>
 
                     <div class="craft-body">
+                        ${isCrossSearch ? `<span class="craft-workshop-tag">${esc(wsName)}</span>` : ""}
                         <h3 class="craft-name" data-inspect-item="${esc(item.id)}">${esc(item.name)}</h3>
                         <div class="mat-preview-row">
                             ${otherMats.map(([mName, mAmt]) => {
@@ -821,19 +827,19 @@
                             const complete = goal > 0 && done >= goal;
                             const offset = CHECK_CIRC * (1 - done / goal);
                             return `
-                                <div class="checklist-row ${complete ? "is-complete" : ""}" data-check-item="${esc(item.id)}" role="button" tabindex="0" aria-pressed="${complete}" aria-label="${esc(item.name)}: ${done} of ${goal} crafted">
+                                <div class="checklist-row ${complete ? "is-complete" : ""} ${goal > 1 ? "is-multi" : ""}" data-check-item="${esc(item.id)}" role="button" tabindex="0" aria-pressed="${complete}" aria-label="${esc(item.name)}: ${done} of ${goal} crafted">
                                     <div class="checklist-left">
-                                        <span class="checklist-thumb" data-inspect-item="${esc(item.id)}">
+                                        <span class="checklist-thumb" data-inspect-item="${esc(item.id)}" title="Inspect ${esc(item.name)} recipe">
                                             <img src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy" decoding="async">
                                         </span>
                                         <div>
                                             <div class="checklist-name">${esc(item.name)}</div>
                                             <div class="checklist-sub tabular" data-row-sub="${esc(item.id)}">
-                                                ${goal > 1 ? `${done} of ${goal} crafted · ` : (complete ? "Crafted · " : "")}${esc(fmtDuration(item.timeMinutes))}
+                                                ${goal > 1 ? `${done} of ${goal} crafted · ` : (complete ? "Crafted · " : "")}${esc(fmtDuration(item.timeMinutes))}${complete && goal > 1 ? " · Tap ✓ to step back" : ""}
                                             </div>
                                         </div>
                                     </div>
-                                    <button type="button" class="check-draw-btn ${complete ? "is-checked" : ""}" data-check-item="${esc(item.id)}" aria-label="${complete ? `Reset ${esc(item.name)} check` : `Check off ${esc(item.name)}`}">
+                                    <button type="button" class="check-draw-btn ${complete ? "is-checked" : ""}" data-check-item="${esc(item.id)}" aria-label="${complete ? (goal > 1 ? `Step back ${esc(item.name)} to ${goal - 1} of ${goal}` : `Uncheck ${esc(item.name)}`) : `Check off ${esc(item.name)}`}">
                                         <span class="check-frac-label tabular" data-row-frac="${esc(item.id)}" style="${!complete && goal > 1 && done > 0 ? "" : "opacity:0;"}">${done}/${goal}</span>
                                         <svg class="check-draw-svg" viewBox="0 0 36 36" aria-hidden="true">
                                             <circle class="check-ring-track" cx="18" cy="18" r="14"></circle>
@@ -871,12 +877,13 @@
         const offset = goal > 0 ? CHECK_CIRC * (1 - done / goal) : CHECK_CIRC;
 
         row.classList.toggle("is-complete", complete);
+        row.classList.toggle("is-multi", goal > 1);
         row.setAttribute("aria-pressed", String(complete));
         row.setAttribute("aria-label", `${item.name}: ${done} of ${goal} crafted`);
 
         const subEl = row.querySelector(`[data-row-sub="${itemId}"]`);
         if (subEl) {
-            subEl.textContent = `${goal > 1 ? `${done} of ${goal} crafted · ` : (complete ? "Crafted · " : "")}${fmtDuration(item.timeMinutes)}`;
+            subEl.textContent = `${goal > 1 ? `${done} of ${goal} crafted · ` : (complete ? "Crafted · " : "")}${fmtDuration(item.timeMinutes)}${complete && goal > 1 ? " · Tap ✓ to step back" : ""}`;
         }
 
         const fracEl = row.querySelector(`[data-row-frac="${itemId}"]`);
@@ -915,49 +922,152 @@
     }
 
     /* =================================================================
-       RENDER: LIFETIME STATS TAB (Full Live Parity)
+       RENDER: EVENT SUMMARY TAB (Forward-Looking Queue + Completed Stats)
        ================================================================= */
     function renderStats() {
+        const q = computeActiveQueue();
         let totalItems = 0, totalFurn = 0, totalPets = 0, totalTime = 0;
+        let goalFurn = 0, goalPets = 0, uniqueFurnCrafted = 0;
         const craftsList = [];
-        const crittersUsed = {};
-        const matsUsed = {};
+        const spentMap = {};
 
         allItems.forEach(item => {
-            const count = state.completed[item.id] || 0;
+            const goal = Math.max(0, state.quantities[item.id] || 0);
+            const count = Math.min(goal, Math.max(0, state.completed[item.id] || 0));
+            const isPet = item.type === "pet";
+
+            if (isPet) goalPets += goal;
+            else goalFurn += goal;
+
             if (count <= 0) return;
             totalItems += count;
             totalTime += (item.timeMinutes || 0) * count;
-            const isPet = dataset.pets.some(p => p.id === item.id);
             if (isPet) totalPets += count;
-            else totalFurn += count;
+            else {
+                totalFurn += count;
+                uniqueFurnCrafted += 1;
+            }
 
             craftsList.push({ name: item.name, count, image: item.image });
             if (item.mats) {
                 Object.entries(item.mats).forEach(([mat, qty]) => {
-                    const sum = qty * count;
-                    if (Array.isArray(activeEvent.critters) && activeEvent.critters.includes(mat)) {
-                        crittersUsed[mat] = (crittersUsed[mat] || 0) + sum;
-                    } else {
-                        matsUsed[mat] = (matsUsed[mat] || 0) + sum;
-                    }
+                    spentMap[mat] = (spentMap[mat] || 0) + qty * count;
                 });
             }
         });
 
-        const totalCritters = Object.values(crittersUsed).reduce((a, b) => a + b, 0);
-        const totalMats = Object.values(matsUsed).reduce((a, b) => a + b, 0);
+        const totalUniqueFurn = dataset.items.length;
+        const uniqueFurnLeft = Math.max(0, totalUniqueFurn - uniqueFurnCrafted);
+
+        const pct = q.totalGoal > 0 ? Math.round((q.doneCount / q.totalGoal) * 100) : 0;
+        const remEventMins = getEventRemainingMinutes();
+        const exceedsEvent = remEventMins !== null && remEventMins > 0 && q.parallelMins > remEventMins;
+        let deadlineSub = "No plan yet";
+        let deadlineColor = "var(--text-primary)";
+        if (q.parallelMins > 0) {
+            if (remEventMins === null) {
+                deadlineSub = "Parallel estimate";
+            } else if (remEventMins <= 0) {
+                deadlineSub = "Event ended";
+                deadlineColor = "var(--accent-danger)";
+            } else if (exceedsEvent) {
+                deadlineSub = "Over deadline";
+                deadlineColor = "var(--accent-warn)";
+            } else {
+                deadlineSub = "On track";
+                deadlineColor = "var(--accent-mint)";
+            }
+        } else if (q.totalGoal > 0) {
+            deadlineSub = "All crafted!";
+            deadlineColor = "var(--accent-mint)";
+        }
+
+        const currName = activeEvent.eventCurrency;
+        const totalCurrNeed = q.totals[currName] || 0;
+        const ownedCurr = state.owned[currName] || 0;
+        const remCurr = Math.max(0, totalCurrNeed - ownedCurr);
+        const currReady = totalCurrNeed > 0 && remCurr === 0;
 
         document.getElementById("statsKpiGrid").innerHTML = `
-            <div class="kpi-card"><div class="kpi-label">Items Crafted</div><div class="kpi-num tabular" style="color:var(--accent-gold);">${totalItems.toLocaleString()}</div></div>
-            <div class="kpi-card"><div class="kpi-label">Total Craft Time</div><div class="kpi-num tabular">${esc(fmtDuration(totalTime))}</div></div>
-            <div class="kpi-card"><div class="kpi-label">Critters Used</div><div class="kpi-num tabular" style="color:var(--accent-rose);">${totalCritters.toLocaleString()}</div></div>
-            <div class="kpi-card"><div class="kpi-label">Materials Used</div><div class="kpi-num tabular" style="color:var(--accent-mint);">${totalMats.toLocaleString()}</div></div>
+            <div class="kpi-card">
+                <div class="kpi-label">Furniture Collected</div>
+                <div class="kpi-num tabular" style="color:${uniqueFurnLeft === 0 && totalUniqueFurn > 0 ? "var(--accent-mint)" : "var(--accent-gold)"};">${uniqueFurnCrafted} / ${totalUniqueFurn}</div>
+                <div class="kpi-sub tabular">${uniqueFurnLeft === 0 && totalUniqueFurn > 0 ? "✓ Full set crafted!" : `${uniqueFurnLeft} left to craft`}</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Craft Time Left</div>
+                <div class="kpi-num tabular" style="color:${deadlineColor};">${esc(fmtDuration(q.parallelMins))}</div>
+                <div class="kpi-sub tabular">${esc(deadlineSub)}</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Total Crafted</div>
+                <div class="kpi-num tabular" style="color:var(--accent-mint);">${totalItems.toLocaleString()}</div>
+                <div class="kpi-sub tabular">${totalTime > 0 ? `${esc(fmtDuration(totalTime))} completed` : "Check off items on Checklist"}</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Keys Needed</div>
+                <div class="kpi-num tabular" style="color:${currReady ? "var(--accent-mint)" : "var(--accent-gold)"};">${currReady ? "✓ Ready" : remCurr.toLocaleString()}</div>
+                <div class="kpi-sub tabular">${ownedCurr > 0 ? `${ownedCurr.toLocaleString()} owned in bag` : "Remaining for your plan"}</div>
+            </div>
         `;
 
+        // Forward-looking remaining materials needed (after Owned in Bag, clickable!)
+        const bottlenecks = Object.entries(q.totals)
+            .filter(([name, need]) => name !== currName && need > 0)
+            .map(([name, need]) => {
+                const owned = state.owned[name] || 0;
+                const remaining = Math.max(0, need - owned);
+                return { name, need, owned, remaining, image: (glossaryMap.get(name) || {}).image };
+            })
+            .filter(m => m.remaining > 0)
+            .sort((a, b) => b.remaining - a.remaining)
+            .slice(0, 8);
+
         craftsList.sort((a, b) => b.count - a.count);
-        const sortedCritters = Object.entries(crittersUsed).map(([name, count]) => ({ name, count, image: (glossaryMap.get(name) || {}).image })).sort((a, b) => b.count - a.count);
-        const sortedMats = Object.entries(matsUsed).map(([name, count]) => ({ name, count, image: (glossaryMap.get(name) || {}).image })).sort((a, b) => b.count - a.count);
+        const sortedSpent = Object.entries(spentMap)
+            .map(([name, count]) => ({ name, count, image: (glossaryMap.get(name) || {}).image }))
+            .sort((a, b) => b.count - a.count);
+
+        const collectionCard = `
+            <div class="section-card" style="margin-bottom:0;">
+                <div class="collection-card-head">
+                    <h3 class="section-title">Event Collection</h3>
+                    <span class="collection-count-pill tabular ${uniqueFurnLeft === 0 && totalUniqueFurn > 0 ? "is-full" : ""}">${uniqueFurnLeft === 0 && totalUniqueFurn > 0 ? "✓ " : ""}${uniqueFurnCrafted} / ${totalUniqueFurn}</span>
+                </div>
+                <div class="collection-stamp-grid">
+                    ${dataset.items.map(item => {
+                        const goal = Math.max(0, state.quantities[item.id] || 0);
+                        const done = Math.min(goal, Math.max(0, state.completed[item.id] || 0));
+                        const collected = done > 0;
+                        const planned = !collected && goal > 0;
+                        const statusNote = collected
+                            ? `${item.name} — Crafted (${done})`
+                            : (planned ? `${item.name} — In your plan (tap to inspect)` : `${item.name} — Not crafted yet (tap to inspect or add)`);
+                        return `
+                            <button type="button" class="collection-stamp ${collected ? "is-collected" : (planned ? "is-planned" : "")}" data-inspect-item="${esc(item.id)}" title="${esc(statusNote)}" aria-label="${esc(statusNote)}">
+                                <img src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy" decoding="async">
+                                ${collected ? `<span class="collection-check-dot" aria-hidden="true"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>` : ""}
+                            </button>
+                        `;
+                    }).join("")}
+                </div>
+            </div>
+        `;
+
+        const bottlenecksCard = `
+            <div class="section-card" style="margin-bottom:0;">
+                <h3 class="section-title" style="margin-bottom:10px;">Materials Needed</h3>
+                ${bottlenecks.length ? bottlenecks.map(m => `
+                    <div class="stat-list-row is-clickable" data-open-material="${esc(m.name)}" role="button" tabindex="0" title="Tap to update owned ${esc(m.name)}">
+                        <span class="stat-list-left">
+                            ${m.image ? `<img src="${esc(m.image)}" alt="" loading="lazy">` : ""}
+                            <span>${esc(m.name)}</span>
+                        </span>
+                        <span class="stat-list-val tabular" style="color:var(--accent-gold);">${m.remaining.toLocaleString()}</span>
+                    </div>
+                `).join("") : `<div style="color:var(--text-muted); font-size:0.84rem; padding:6px 0;">${q.totalGoal > 0 ? "All materials in your plan are ready!" : "Add items on Calculator to see required materials."}</div>`}
+            </div>
+        `;
 
         const buildCard = (title, rows, emptyMsg) => `
             <div class="section-card" style="margin-bottom:0;">
@@ -974,20 +1084,11 @@
             </div>
         `;
 
-        const overviewCard = `
-            <div class="section-card" style="margin-bottom:0;">
-                <h3 class="section-title" style="margin-bottom:10px;">Workshop Overview</h3>
-                <div class="stat-list-row"><span class="stat-list-left">Furniture Crafted</span><span class="stat-list-val tabular">${totalFurn.toLocaleString()}</span></div>
-                <div class="stat-list-row"><span class="stat-list-left">Pets &amp; Supplements</span><span class="stat-list-val tabular">${totalPets.toLocaleString()}</span></div>
-                <div class="stat-list-row"><span class="stat-list-left">Active Event</span><span class="stat-list-val">${esc(activeEvent.name)}</span></div>
-            </div>
-        `;
-
         document.getElementById("statsCardsGrid").innerHTML =
-            overviewCard +
-            buildCard("Crafts Breakdown", craftsList, "Check off items in Checklist to track stats.") +
-            buildCard("Critters Caught", sortedCritters, "No critters consumed yet.") +
-            buildCard("Resources Consumed", sortedMats, "No materials consumed yet.");
+            collectionCard +
+            bottlenecksCard +
+            buildCard("Crafted So Far", craftsList, "Check off items on Checklist as you finish crafting them.") +
+            buildCard("Materials Used", sortedSpent, "Resources spent on completed crafts appear here.");
     }
 
     /* =================================================================
@@ -1050,7 +1151,7 @@
     function closeOverlays() {
         scrim.classList.remove("open");
         drawer.classList.remove("open");
-        modal.classList.remove("open");
+        modal.classList.remove("open", "is-summary-modal");
         inspectedItemId = null;
         inspectedMaterialName = null;
     }
@@ -1208,6 +1309,7 @@
         saveState();
         renderDockAndBadge();
         if (state.tab === "lore") renderLore();
+        if (state.tab === "stats") renderStats();
         refreshOwnedModal(matName, Boolean(fromTyping));
     }
 
@@ -1337,11 +1439,13 @@
             saveState();
             renderDockAndBadge();
             if (state.tab === "lore") renderLore();
+            if (state.tab === "stats") renderStats();
             showToast("Cleared owned material counts", () => {
                 state.owned = snap;
                 saveState();
                 renderDockAndBadge();
                 if (state.tab === "lore") renderLore();
+                if (state.tab === "stats") renderStats();
             });
             return;
         }
@@ -1371,19 +1475,52 @@
             if (goal <= 0) return;
             const item = allItems.find(i => i.id === id);
             const prevDone = Math.min(goal, state.completed[id] || 0);
-            const nextDone = prevDone >= goal ? 0 : prevDone + 1;
+            const clickedCheckBtn = Boolean(e.target.closest(".check-draw-btn"));
+
+            // Protect completed multi-craft items from accidental row-tap resets while scrolling:
+            // tapping the check circle steps down cleanly by 1 instead of wiping all crafts to 0.
+            let nextDone;
+            if (prevDone >= goal) {
+                if (goal > 1 && !clickedCheckBtn) return;
+                nextDone = goal > 1 ? prevDone - 1 : 0;
+            } else {
+                nextDone = prevDone + 1;
+            }
+
+            const prevOwned = { ...state.owned };
+            let deductedBag = false;
+            if (nextDone > prevDone && item && item.mats) {
+                Object.entries(item.mats).forEach(([mat, qty]) => {
+                    const curOwned = state.owned[mat] || 0;
+                    if (curOwned > 0 && qty > 0) {
+                        const rem = Math.max(0, curOwned - qty);
+                        if (rem === 0) delete state.owned[mat];
+                        else state.owned[mat] = rem;
+                        deductedBag = true;
+                    }
+                });
+            }
 
             state.completed[id] = nextDone;
             saveState();
             updateChecklistRowInPlace(id);
             renderDockAndBadge();
 
-            const msg = nextDone === 0
-                ? `Unchecked ${item ? item.name : "item"}`
-                : (nextDone >= goal ? `Completed ${item ? item.name : "item"}` : `Crafted ${item ? item.name : "item"} (${nextDone}/${goal})`);
+            let msg;
+            if (nextDone < prevDone) {
+                msg = nextDone === 0
+                    ? `Unchecked ${item ? item.name : "item"}`
+                    : `Stepped back ${item ? item.name : "item"} (${nextDone}/${goal})`;
+            } else {
+                const base = nextDone >= goal
+                    ? `Completed ${item ? item.name : "item"}`
+                    : `Crafted ${item ? item.name : "item"} (${nextDone}/${goal})`;
+                msg = deductedBag ? `${base} · bag updated` : base;
+            }
 
             showToast(msg, () => {
                 state.completed[id] = prevDone;
+                state.owned = prevOwned;
                 saveState();
                 updateChecklistRowInPlace(id);
                 renderDockAndBadge();
@@ -1397,7 +1534,9 @@
         const row = e.target.closest(".checklist-row[data-check-item]");
         if (row) {
             e.preventDefault();
-            row.click();
+            const btn = row.querySelector(".check-draw-btn");
+            if (btn) btn.click();
+            else row.click();
         }
     });
 
@@ -1798,6 +1937,8 @@
        ================================================================= */
     const validItemIds = new Set(allItems.map(i => i.id));
     const syncCard = document.getElementById("syncTransferCard");
+    const copySyncLinkBtn = document.getElementById("copySyncLinkBtn");
+    const copySyncLinkLabel = document.getElementById("copySyncLinkLabel");
     const copySyncBtn = document.getElementById("copySyncCodeBtn");
     const copySyncLabel = document.getElementById("copySyncCodeLabel");
     const toggleImportBtn = document.getElementById("toggleImportBtn");
@@ -1840,10 +1981,27 @@
         return `PT2:${utf8ToBase64Url(JSON.stringify(payload))}`;
     }
 
+    function exportShareLink() {
+        const code = exportSaveCode();
+        const url = new URL(window.location.href);
+        url.search = "";
+        url.hash = "";
+        url.searchParams.set("sync", code);
+        return url.toString();
+    }
+
     function parseSaveCode(rawInput) {
-        const trimmed = String(rawInput || "").trim();
+        let trimmed = String(rawInput || "").trim();
         if (!trimmed) return { empty: true };
         try {
+            // Also accept full ?sync=PT2:... share URLs pasted directly into the input
+            if (/^https?:\/\//i.test(trimmed) || trimmed.includes("sync=")) {
+                try {
+                    const parsedUrl = new URL(trimmed, window.location.href);
+                    const fromParam = parsedUrl.searchParams.get("sync");
+                    if (fromParam) trimmed = fromParam.trim();
+                } catch {}
+            }
             let jsonText = trimmed;
             if (trimmed.toUpperCase().startsWith("PT2:")) {
                 jsonText = base64UrlToUtf8(trimmed.slice(4).replace(/\s+/g, ""));
@@ -1931,6 +2089,34 @@
         }
     }
 
+    if (copySyncLinkBtn) {
+        copySyncLinkBtn.addEventListener("click", () => {
+            const shareUrl = exportShareLink();
+            const markCopied = () => {
+                copySyncLinkBtn.classList.add("copied");
+                if (copySyncLinkLabel) copySyncLinkLabel.textContent = "Copied!";
+                showToast("Transfer link copied — open it on your other device");
+                setTimeout(() => {
+                    copySyncLinkBtn.classList.remove("copied");
+                    if (copySyncLinkLabel) copySyncLinkLabel.textContent = "Copy Link";
+                }, 1800);
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(shareUrl).then(markCopied).catch(() => {
+                    setImportOpen(true);
+                    syncCodeInput.value = shareUrl;
+                    syncCodeInput.select();
+                    markCopied();
+                });
+            } else {
+                setImportOpen(true);
+                syncCodeInput.value = shareUrl;
+                syncCodeInput.select();
+                markCopied();
+            }
+        });
+    }
+
     copySyncBtn.addEventListener("click", () => {
         const code = exportSaveCode();
         const markCopied = () => {
@@ -2001,6 +2187,571 @@
             syncCard.scrollIntoView({ behavior: "smooth", block: "center" });
         }, 160);
     });
+
+    /* =================================================================
+       EXPORTABLE EVENT SUMMARY CARD (1080x1350 Pure Canvas PNG Generator)
+       Timeless keepsake card using official event hero art + Snowglobe emblem,
+       completed craft totals & time spent, and binary Event Collection stamps.
+       Sized for bold mobile readability in Discord & Instagram.
+       ================================================================= */
+    const openSummaryCardBtn = document.getElementById("openSummaryCardBtn");
+    const summaryImageCache = new Map();
+
+    function loadCanvasImage(src) {
+        if (!src) return Promise.resolve(null);
+        if (summaryImageCache.has(src)) return summaryImageCache.get(src);
+        const p = new Promise((resolve) => {
+            const img = new Image();
+            img.decoding = "async";
+            img.onload = () => resolve(img);
+            img.onerror = () => resolve(null);
+            img.src = src;
+        });
+        summaryImageCache.set(src, p);
+        return p;
+    }
+
+    function drawRoundRectPath(ctx, x, y, w, h, r) {
+        const radius = Math.min(r, w / 2, h / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + radius, y);
+        ctx.arcTo(x + w, y, x + w, y + h, radius);
+        ctx.arcTo(x + w, y + h, x, y + h, radius);
+        ctx.arcTo(x, y + h, x, y, radius);
+        ctx.arcTo(x, y, x + w, y, radius);
+        ctx.closePath();
+    }
+
+    function drawCoverImage(ctx, img, x, y, w, h, posX = 0.5, posY = 0.5) {
+        if (!img || !img.naturalWidth || !img.naturalHeight) return;
+        const imgRatio = img.naturalWidth / img.naturalHeight;
+        const boxRatio = w / h;
+        let dw, dh;
+        if (imgRatio > boxRatio) {
+            dh = h;
+            dw = h * imgRatio;
+        } else {
+            dw = w;
+            dh = w / imgRatio;
+        }
+        const dx = x + (w - dw) * posX;
+        const dy = y + (h - dh) * posY;
+        ctx.drawImage(img, dx, dy, dw, dh);
+    }
+
+    function drawContainImage(ctx, img, x, y, w, h) {
+        if (!img || !img.naturalWidth || !img.naturalHeight) return;
+        const scale = Math.min(w / img.naturalWidth, h / img.naturalHeight);
+        const dw = img.naturalWidth * scale;
+        const dh = img.naturalHeight * scale;
+        ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+    }
+
+    function fitEllipsisText(ctx, text, maxW) {
+        const str = String(text || "");
+        if (ctx.measureText(str).width <= maxW) return str;
+        let cut = str;
+        while (cut.length > 1 && ctx.measureText(`${cut}…`).width > maxW) {
+            cut = cut.slice(0, -1);
+        }
+        return `${cut}…`;
+    }
+
+    async function renderSummaryCardCanvas(canvas) {
+        if (!canvas) return;
+        const ctx = canvas.getContext("2d");
+        const W = 1080;
+
+        if (document.fonts && document.fonts.ready) {
+            try { await document.fonts.ready; } catch {}
+        }
+
+        const currName = activeEvent.eventCurrency;
+        // Data-driven material buckets from event_registry.js (supports Critters, Relics, Fish, Mining, etc.)
+        const bucketDefs = Array.isArray(activeEvent.summaryBuckets) && activeEvent.summaryBuckets.length
+            ? activeEvent.summaryBuckets.slice(0, 2).map(b => {
+                const rawList = Array.isArray(b.mats) ? b.mats : (b.sourceKey && Array.isArray(activeEvent[b.sourceKey]) ? activeEvent[b.sourceKey] : []);
+                return { label: b.label, color: b.color || "#D6CEF0", set: new Set(rawList), total: 0 };
+            })
+            : [];
+
+        let totalCrafted = 0;
+        let totalCompletedMins = 0;
+        let keysUsed = 0;
+        let otherMatsUsed = 0;
+
+        const craftedFurn = [];
+        const craftedPets = [];
+
+        allItems.forEach(item => {
+            const goal = Math.max(0, state.quantities[item.id] || 0);
+            const done = Math.min(goal, Math.max(0, state.completed[item.id] || 0));
+            if (done <= 0) return;
+
+            totalCrafted += done;
+            totalCompletedMins += (item.timeMinutes || 0) * done;
+            if (item.type === "pet") {
+                craftedPets.push({ name: item.name, count: done, image: item.image });
+            } else {
+                craftedFurn.push({ name: item.name, count: done, image: item.image });
+            }
+
+            if (item.mats) {
+                Object.entries(item.mats).forEach(([mat, qty]) => {
+                    const sum = qty * done;
+                    if (mat === currName) {
+                        keysUsed += sum;
+                        return;
+                    }
+                    const matched = bucketDefs.find(b => b.set.has(mat));
+                    if (matched) matched.total += sum;
+                    else otherMatsUsed += sum;
+                });
+            }
+        });
+
+        const totalUniqueFurn = dataset.items.length;
+        const uniqueFurnCrafted = craftedFurn.length;
+        const fullSet = totalUniqueFurn > 0 && uniqueFurnCrafted >= totalUniqueFurn;
+        const totalFurnCrafts = craftedFurn.reduce((s, f) => s + f.count, 0);
+        const totalPetCrafts = craftedPets.reduce((s, p) => s + p.count, 0);
+
+        // Preload all needed images in parallel (summaryImage falls back cleanly to heroImage)
+        const activeBgSrc = activeEvent.summaryImage || activeEvent.heroImage;
+        const activePosY = activeEvent.summaryPosY != null ? activeEvent.summaryPosY : 0.65;
+        const urls = new Set([
+            activeBgSrc,
+            activeEvent.eventEmblem || activeEvent.appIcon512,
+            "Images/MusicBoxVillage/app-icon-180.png"
+        ]);
+        craftedFurn.forEach(f => f.image && urls.add(f.image));
+        craftedPets.forEach(p => p.image && urls.add(p.image));
+
+        const loadedPairs = await Promise.all(
+            Array.from(urls).filter(Boolean).map(async (u) => [u, await loadCanvasImage(u)])
+        );
+        const imgMap = new Map(loadedPairs);
+
+        const fontDisp = "'Fredoka', 'Segoe UI', sans-serif";
+        const fontSans = "'Plus Jakarta Sans', 'Segoe UI', sans-serif";
+
+        // Tight 4:5 Poster Geometry (adapts automatically to 3x2 buckets OR 4-across single row if no custom buckets)
+        const padX = 48;
+        const innerW = W - padX * 2; // 984
+        const heroH = 510;
+
+        const hasTwoKpiRows = bucketDefs.length > 0;
+        const kpiTopY = 356;
+        const kpiRowH = 114;
+        const kpiGap = 16;
+        const kpiBlockH = hasTwoKpiRows ? (kpiRowH * 2 + kpiGap) : kpiRowH;
+
+        const colCardY = kpiTopY + kpiBlockH + 26;
+
+        // Crafted-only Furniture rows (1 centered row for 1-5 items, 2 balanced rows for 6+)
+        let furnRow1 = [];
+        let furnRow2 = [];
+        let fTileW = 148;
+        let fTileH = 132;
+        const fGap = 16;
+
+        if (craftedFurn.length > 0 && craftedFurn.length <= 5) {
+            furnRow1 = craftedFurn;
+            fTileW = 152;
+            fTileH = 138;
+        } else if (craftedFurn.length > 5) {
+            const perRow = Math.min(6, Math.ceil(craftedFurn.length / 2));
+            furnRow1 = craftedFurn.slice(0, perRow);
+            furnRow2 = craftedFurn.slice(perRow);
+            fTileW = Math.min(140, Math.floor((innerW - 56 - fGap * (perRow - 1)) / perRow));
+            fTileH = 124;
+        }
+
+        const furnGridH = craftedFurn.length === 0
+            ? 84
+            : (furnRow2.length ? (fTileH * 2 + fGap) : fTileH);
+
+        // Compact square stamp row for Mouse Workshop / Pet Workshop items (fits up to 6 cleanly, never overflows!)
+        const petCols = Math.min(6, Math.max(1, craftedPets.length));
+        const petRow1 = craftedPets.slice(0, petCols);
+        const petRow2 = craftedPets.slice(petCols);
+        const pTileW = 116;
+        const pTileH = 104;
+        const pGap = 14;
+        const petSectionH = craftedPets.length > 0
+            ? (24 + 58 + (petRow2.length ? (pTileH * 2 + pGap) : pTileH))
+            : 0;
+
+        // Exact 28px bottom padding whether Mouse Workshop is shown or hidden (matches 28px side padding)
+        const colCardH = 88 + furnGridH + petSectionH + 28;
+        const footerY = colCardY + colCardH + 54;
+        const H = Math.max(1180, footerY + 62);
+        canvas.width = W;
+        canvas.height = H;
+
+        // 1. Base Canvas & Full-Bleed Atmospheric Hero Art
+        ctx.fillStyle = "#0A0812";
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, W, heroH);
+        ctx.clip();
+        const heroImg = imgMap.get(activeBgSrc);
+        if (heroImg) {
+            drawCoverImage(ctx, heroImg, 0, 0, W, heroH, 0.5, activePosY);
+        }
+        // Smooth editorial fade keeping the upper-middle artwork bright before melting into #0A0812
+        const heroFade = ctx.createLinearGradient(0, 0, 0, heroH);
+        heroFade.addColorStop(0.00, "rgba(10, 8, 18, 0.16)");
+        heroFade.addColorStop(0.45, "rgba(10, 8, 18, 0.14)");
+        heroFade.addColorStop(0.72, "rgba(10, 8, 18, 0.78)");
+        heroFade.addColorStop(0.91, "rgba(10, 8, 18, 0.97)");
+        heroFade.addColorStop(1.00, "#0A0812");
+        ctx.fillStyle = heroFade;
+        ctx.fillRect(0, 0, W, heroH);
+
+        const leftFade = ctx.createLinearGradient(0, 0, W * 0.62, 0);
+        leftFade.addColorStop(0, "rgba(10, 8, 18, 0.58)");
+        leftFade.addColorStop(1, "rgba(10, 8, 18, 0)");
+        ctx.fillStyle = leftFade;
+        ctx.fillRect(0, 0, W, heroH);
+        ctx.restore();
+
+        // Soft bottom aurora glow
+        const bGlow = ctx.createRadialGradient(W * 0.5, H - 60, 0, W * 0.5, H - 60, 540);
+        bGlow.addColorStop(0, "rgba(124, 58, 237, 0.16)");
+        bGlow.addColorStop(1, "rgba(10, 8, 18, 0)");
+        ctx.fillStyle = bGlow;
+        ctx.fillRect(0, heroH - 120, W, H - heroH + 120);
+
+        // Subtle outer collector card hairline frame
+        drawRoundRectPath(ctx, 18, 18, W - 36, H - 36, 38);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.09)";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // 2. Top-Left Official Snowglobe "EVENT SUMMARY" Badge + Hero Title & Event Period
+        const emblemImg = imgMap.get(activeEvent.eventEmblem || activeEvent.appIcon512);
+        const badgeText = "EVENT SUMMARY";
+        ctx.font = `700 22px ${fontSans}`;
+        const badgeTextW = ctx.measureText(badgeText).width;
+        const bx = padX, by = 42, bh = 54, bw = (emblemImg ? 48 : 0) + badgeTextW + 46;
+        drawRoundRectPath(ctx, bx, by, bw, bh, 27);
+        ctx.fillStyle = "rgba(14, 11, 24, 0.80)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(245, 196, 81, 0.44)";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        if (emblemImg) {
+            drawContainImage(ctx, emblemImg, bx + 12, by + 7, 40, 40);
+        }
+        ctx.fillStyle = "#F5C451";
+        ctx.textBaseline = "middle";
+        ctx.fillText(badgeText, bx + (emblemImg ? 60 : 22), by + bh / 2 + 1);
+
+        ctx.save();
+        ctx.shadowColor = "rgba(0, 0, 0, 0.65)";
+        ctx.shadowBlur = 24;
+        ctx.shadowOffsetY = 6;
+        ctx.fillStyle = "#FFFFFF";
+        ctx.font = `700 66px ${fontDisp}`;
+        ctx.textBaseline = "alphabetic";
+        ctx.fillText(activeEvent.name, padX, 276);
+        ctx.restore();
+
+        ctx.fillStyle = "#E2DDF2";
+        ctx.font = `600 26px ${fontSans}`;
+        const periodLabel = activeEvent.eventPeriod || activeEvent.statusLabel || "Seasonal Event";
+        ctx.fillText(`Play Together  ·  ${periodLabel}`, padX + 2, 316);
+
+        // 3. Data-Driven Frosted Stat Grid (3x2 with custom event buckets, or sleek 4-across fallback!)
+        const kpiCols = hasTwoKpiRows ? 3 : 4;
+        const kpiW = (innerW - kpiGap * (kpiCols - 1)) / kpiCols;
+        const statsGrid = hasTwoKpiRows
+            ? [
+                { label: "CRAFTED TOTAL", val: totalCrafted.toLocaleString(), color: "#3EC99B" },
+                { label: "CRAFT TIME", val: fmtDuration(totalCompletedMins), color: "#F8F7FC" },
+                { label: "KEYS USED", val: keysUsed.toLocaleString(), color: "#F5C451" },
+                ...bucketDefs.map(b => ({ label: b.label, val: b.total.toLocaleString(), color: b.color })),
+                { label: "OTHER MATERIALS", val: otherMatsUsed.toLocaleString(), color: "#D6CEF0" }
+            ]
+            : [
+                { label: "CRAFTED TOTAL", val: totalCrafted.toLocaleString(), color: "#3EC99B" },
+                { label: "CRAFT TIME", val: fmtDuration(totalCompletedMins), color: "#F8F7FC" },
+                { label: "CURRENCY USED", val: keysUsed.toLocaleString(), color: "#F5C451" },
+                { label: "MATERIALS USED", val: otherMatsUsed.toLocaleString(), color: "#D6CEF0" }
+            ];
+
+        statsGrid.forEach((k, idx) => {
+            const col = idx % kpiCols;
+            const row = Math.floor(idx / kpiCols);
+            const x = padX + col * (kpiW + kpiGap);
+            const y = kpiTopY + row * (kpiRowH + kpiGap);
+
+            drawRoundRectPath(ctx, x, y, kpiW, kpiRowH, 24);
+            ctx.fillStyle = row === 0 ? "rgba(20, 16, 34, 0.84)" : "rgba(24, 20, 40, 0.88)";
+            ctx.fill();
+            ctx.strokeStyle = row === 0 ? "rgba(255, 255, 255, 0.16)" : "rgba(255, 255, 255, 0.10)";
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+
+            ctx.fillStyle = "#ADA5C8";
+            ctx.font = `700 18px ${fontSans}`;
+            ctx.textBaseline = "top";
+            ctx.fillText(k.label, x + 24, y + 20);
+
+            ctx.fillStyle = k.color;
+            let kpiSize = 46;
+            ctx.font = `700 ${kpiSize}px ${fontDisp}`;
+            while (kpiSize > 28 && ctx.measureText(k.val).width > kpiW - 44) {
+                kpiSize -= 2;
+                ctx.font = `700 ${kpiSize}px ${fontDisp}`;
+            }
+            const yOff = Math.round((46 - kpiSize) * 0.42);
+            ctx.fillText(k.val, x + 24, y + 48 + yOff);
+        });
+
+        // 4. Unified Workshop Crafts Panel (matching headers & crafted totals for both workshops!)
+        drawRoundRectPath(ctx, padX, colCardY, innerW, colCardH, 28);
+        ctx.fillStyle = "rgba(24, 20, 40, 0.88)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.10)";
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Furniture Workshop Header (matches Mouse Workshop header style + completionist pill)
+        ctx.fillStyle = "#F5C451";
+        ctx.font = `700 22px ${fontSans}`;
+        ctx.textBaseline = "middle";
+        ctx.fillText(activeEvent.workshopTitle, padX + 28, colCardY + 46);
+        const wsTitleW = ctx.measureText(activeEvent.workshopTitle).width;
+
+        const pillTxt = `${fullSet ? "✓ " : ""}${uniqueFurnCrafted} / ${totalUniqueFurn}`;
+        ctx.font = `800 18px ${fontSans}`;
+        const pillW = ctx.measureText(pillTxt).width + 26;
+        const px = padX + 28 + wsTitleW + 14;
+        const py = colCardY + 30;
+        drawRoundRectPath(ctx, px, py, pillW, 32, 16);
+        ctx.fillStyle = fullSet ? "rgba(62, 201, 155, 0.18)" : "rgba(245, 196, 81, 0.14)";
+        ctx.fill();
+        ctx.strokeStyle = fullSet ? "rgba(62, 201, 155, 0.48)" : "rgba(245, 196, 81, 0.36)";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = fullSet ? "#3EC99B" : "#F5C451";
+        ctx.textAlign = "center";
+        ctx.fillText(pillTxt, px + pillW / 2, py + 17);
+        ctx.textAlign = "left";
+
+        ctx.fillStyle = "#A9A1C4";
+        ctx.font = `600 19px ${fontSans}`;
+        ctx.textAlign = "right";
+        ctx.fillText(`${totalFurnCrafts} crafted`, padX + innerW - 28, colCardY + 46);
+        ctx.textAlign = "left";
+
+        const drawCraftedStamps = (rowItems, rowY, tw, th, gap, accentRgb, borderRgba, badgeColor) => {
+            if (!rowItems.length) return;
+            const totalW = rowItems.length * tw + (rowItems.length - 1) * gap;
+            const startX = padX + (innerW - totalW) / 2;
+            rowItems.forEach((entry, i) => {
+                const tx = startX + i * (tw + gap);
+                drawRoundRectPath(ctx, tx, rowY, tw, th, 20);
+                const tg = ctx.createRadialGradient(tx + tw / 2, rowY + th / 2, 4, tx + tw / 2, rowY + th / 2, tw * 0.72);
+                tg.addColorStop(0, accentRgb);
+                tg.addColorStop(1, "rgba(255, 255, 255, 0.03)");
+                ctx.fillStyle = tg;
+                ctx.fill();
+                ctx.strokeStyle = borderRgba;
+                ctx.lineWidth = 1.7;
+                ctx.stroke();
+
+                const sprite = imgMap.get(entry.image);
+                if (sprite) {
+                    drawContainImage(ctx, sprite, tx + 14, rowY + 10, tw - 28, th - 20);
+                }
+
+                // Consistent ×N count pill across both Furniture & Mouse Workshop stamps
+                const qLabel = `×${entry.count}`;
+                ctx.font = `800 18px ${fontSans}`;
+                const qW = Math.max(38, ctx.measureText(qLabel).width + 16);
+                const qx = tx + tw - qW - 6;
+                const qy = rowY + 6;
+                drawRoundRectPath(ctx, qx, qy, qW, 26, 13);
+                ctx.fillStyle = "rgba(14, 11, 24, 0.90)";
+                ctx.fill();
+                ctx.strokeStyle = badgeColor === "#F4B46C" ? "rgba(244, 180, 108, 0.55)" : "rgba(245, 196, 81, 0.55)";
+                ctx.lineWidth = 1.4;
+                ctx.stroke();
+                ctx.fillStyle = badgeColor;
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(qLabel, qx + qW / 2, qy + 13.5);
+                ctx.textAlign = "left";
+            });
+        };
+
+        if (craftedFurn.length === 0) {
+            ctx.fillStyle = "#9E96B8";
+            ctx.font = `500 22px ${fontSans}`;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("Check off completed furniture on Checklist to display it here.", padX + innerW / 2, colCardY + 88 + furnGridH / 2);
+            ctx.textAlign = "left";
+        } else {
+            drawCraftedStamps(furnRow1, colCardY + 88, fTileW, fTileH, fGap, "rgba(62, 201, 155, 0.22)", "rgba(62, 201, 155, 0.48)", "#F5C451");
+            if (furnRow2.length) {
+                drawCraftedStamps(furnRow2, colCardY + 88 + fTileH + fGap, fTileW, fTileH, fGap, "rgba(62, 201, 155, 0.22)", "rgba(62, 201, 155, 0.48)", "#F5C451");
+            }
+        }
+
+        // Compact Pet / Mouse Workshop Icon Stamp Sub-Row (fits all 5 Mouse crafts cleanly in 1 centered row!)
+        if (craftedPets.length > 0) {
+            const petDivY = colCardY + 88 + furnGridH + 24;
+            ctx.beginPath();
+            ctx.moveTo(padX + 28, petDivY);
+            ctx.lineTo(padX + innerW - 28, petDivY);
+            ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+
+            ctx.fillStyle = "#F4B46C";
+            ctx.font = `700 22px ${fontSans}`;
+            ctx.textBaseline = "middle";
+            ctx.fillText(activeEvent.petWorkshopTitle, padX + 28, petDivY + 32);
+
+            ctx.fillStyle = "#A9A1C4";
+            ctx.font = `600 19px ${fontSans}`;
+            ctx.textAlign = "right";
+            ctx.fillText(`${totalPetCrafts} crafted`, padX + innerW - 28, petDivY + 32);
+            ctx.textAlign = "left";
+
+            drawCraftedStamps(petRow1, petDivY + 58, pTileW, pTileH, pGap, "rgba(244, 180, 108, 0.20)", "rgba(244, 180, 108, 0.42)", "#F4B46C");
+            if (petRow2.length) {
+                drawCraftedStamps(petRow2, petDivY + 58 + pTileH + pGap, pTileW, pTileH, pGap, "rgba(244, 180, 108, 0.20)", "rgba(244, 180, 108, 0.42)", "#F4B46C");
+            }
+        }
+
+        // 5. Clean Branded Footer
+        const brandImg = imgMap.get("Images/MusicBoxVillage/app-icon-180.png");
+        if (brandImg) {
+            ctx.save();
+            drawRoundRectPath(ctx, padX, footerY - 20, 42, 42, 11);
+            ctx.clip();
+            ctx.drawImage(brandImg, padX, footerY - 20, 42, 42);
+            ctx.restore();
+            drawRoundRectPath(ctx, padX, footerY - 20, 42, 42, 11);
+            ctx.strokeStyle = "rgba(245, 196, 81, 0.45)";
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+        }
+        ctx.fillStyle = "#F8F7FC";
+        ctx.font = `600 26px ${fontDisp}`;
+        ctx.textBaseline = "middle";
+        ctx.fillText("PT Companion", padX + 54, footerY + 1);
+
+        ctx.fillStyle = "#A9A1C4";
+        ctx.font = `600 21px ${fontSans}`;
+        ctx.textAlign = "right";
+        ctx.fillText("benni33pt.github.io/PT-Crafting-Companion", padX + innerW, footerY + 1);
+        ctx.textAlign = "left";
+    }
+
+    function openSummaryExportModal() {
+        inspectedItemId = null;
+        inspectedMaterialName = null;
+        const canNativeShare = typeof navigator !== "undefined" && typeof navigator.share === "function" && typeof navigator.canShare === "function";
+
+        document.getElementById("modalBody").innerHTML = `
+            <div class="summary-modal-head">
+                <h2 class="summary-modal-title">Export Summary Card</h2>
+                <button type="button" class="glass-icon-btn" id="modalCloseBtn" aria-label="Close modal" style="width:34px; height:34px;">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            <div class="summary-canvas-frame">
+                <canvas id="summaryCardCanvas" class="summary-canvas-preview" width="1080" height="1272"></canvas>
+            </div>
+            <div class="summary-export-actions">
+                <button type="button" class="summary-export-btn primary" id="downloadSummaryBtn">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="7 10 12 15 17 10"></polyline>
+                        <line x1="12" y1="15" x2="12" y2="3"></line>
+                    </svg>
+                    <span>Save PNG</span>
+                </button>
+                ${canNativeShare ? `
+                    <button type="button" class="summary-export-btn" id="shareSummaryBtn">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+                            <polyline points="16 6 12 2 8 6"></polyline>
+                            <line x1="12" y1="2" x2="12" y2="15"></line>
+                        </svg>
+                        <span>Share</span>
+                    </button>
+                ` : ""}
+            </div>
+        `;
+
+        modal.classList.add("is-summary-modal", "open");
+        scrim.classList.add("open");
+
+        const canvas = document.getElementById("summaryCardCanvas");
+        renderSummaryCardCanvas(canvas);
+
+        document.getElementById("modalCloseBtn").addEventListener("click", closeOverlays);
+
+        const safeSlug = (activeEvent.name || "Event").replace(/[^a-z0-9]+/gi, "-").replace(/^-|-$/g, "");
+        const fileName = `${safeSlug}-Summary.png`;
+
+        const dlBtn = document.getElementById("downloadSummaryBtn");
+        dlBtn.addEventListener("click", () => {
+            try {
+                canvas.toBlob((blob) => {
+                    if (!blob) return;
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = fileName;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    setTimeout(() => URL.revokeObjectURL(url), 4000);
+                    showToast("Saved Event Summary PNG!");
+                }, "image/png");
+            } catch {
+                showToast("Could not export PNG in this browser");
+            }
+        });
+
+        const shareBtn = document.getElementById("shareSummaryBtn");
+        if (shareBtn) {
+            shareBtn.addEventListener("click", () => {
+                canvas.toBlob(async (blob) => {
+                    if (!blob) return;
+                    try {
+                        const file = new File([blob], fileName, { type: "image/png" });
+                        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+                            await navigator.share({
+                                title: `${activeEvent.name} Summary`,
+                                text: `My ${activeEvent.name} crafting summary on PT Companion`,
+                                files: [file]
+                            });
+                            return;
+                        }
+                    } catch (err) {
+                        if (err && err.name === "AbortError") return;
+                    }
+                    dlBtn.click();
+                }, "image/png");
+            });
+        }
+    }
+
+    if (openSummaryCardBtn) {
+        openSummaryCardBtn.addEventListener("click", openSummaryExportModal);
+    }
 
     /* =================================================================
        IN-GAME BGM JUKEBOX (Loaded from js/bgm_catalog.js)
@@ -2514,6 +3265,11 @@
     document.getElementById("heroTitle").textContent = activeEvent.name;
     const drawerEventName = document.getElementById("drawerEventName");
     if (drawerEventName) drawerEventName.textContent = activeEvent.name;
+    const statsEmblemMini = document.getElementById("statsEmblemMini");
+    if (statsEmblemMini) {
+        if (activeEvent.eventEmblem) statsEmblemMini.src = activeEvent.eventEmblem;
+        else statsEmblemMini.style.display = "none";
+    }
     if (activeEvent.tagline) document.getElementById("heroSub").textContent = activeEvent.tagline;
     document.getElementById("workshopFurnLabel").textContent = activeEvent.workshopTitle;
     document.getElementById("workshopPetLabel").textContent = activeEvent.petWorkshopTitle;
@@ -2522,6 +3278,25 @@
     syncAll();
     updateScrollTopButton();
     requestAnimationFrame(updateMobileScrollSheen);
+
+    // Handle incoming 1-tap share links (?sync=PT2:...) safely via preview + Apply
+    (function checkIncomingSyncLink() {
+        try {
+            const url = new URL(window.location.href);
+            const incoming = url.searchParams.get("sync");
+            if (!incoming) return;
+            url.searchParams.delete("sync");
+            window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+            switchTab("checklist");
+            setImportOpen(true);
+            syncCodeInput.value = incoming.trim();
+            updateImportPreview();
+            setTimeout(() => {
+                syncCard.scrollIntoView({ behavior: "smooth", block: "center" });
+                if (!applySyncBtn.disabled) applySyncBtn.focus();
+            }, 200);
+        } catch {}
+    })();
 
     function syncPillsInitial() {
         const activeNav = primaryRail.querySelector(".pill-nav-btn.active");
