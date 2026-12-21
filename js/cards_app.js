@@ -108,28 +108,94 @@
     });
 
     // -----------------------------------------------------------------
-    // Render Season Switcher & Albums Gallery
+    // Render Unified Sidebar Collection Switcher, Hero & Albums Gallery
     // -----------------------------------------------------------------
-    function renderSeasonSwitcher() {
-        const row = document.getElementById("seasonSwitcherRow");
-        row.innerHTML = collections.map((col, idx) => {
-            const active = idx === activeColIdx;
-            const firstEmblem = col.albums[0] ? col.albums[0].emblem : "";
+    const drawerColAccordion = document.getElementById("drawerColAccordion");
+    const drawerColToggle = document.getElementById("drawerColToggle");
+    const drawerColList = document.getElementById("drawerColList");
+    const drawerCollectionName = document.getElementById("drawerCollectionName");
+    const cardArchiveBanner = document.getElementById("cardArchiveBanner");
+    const cardArchiveBannerText = document.getElementById("cardArchiveBannerText");
+    const returnActiveColBtn = document.getElementById("returnActiveColBtn");
+    const cardHeroArtImg = document.getElementById("cardHeroArtImg");
+    const cardSeasonPill = document.getElementById("cardSeasonPill");
+    const cardSeasonSub = document.getElementById("cardSeasonSub");
+
+    function renderDrawerCollectionIndex() {
+        if (!drawerColList) return;
+        const activeCols = collections.map((col, idx) => ({ col, idx })).filter(x => !x.col.archived);
+        const archivedCols = collections.map((col, idx) => ({ col, idx })).filter(x => x.col.archived);
+
+        const renderRow = ({ col, idx }, archived) => {
+            const selected = idx === activeColIdx;
+            const iconSrc = col.albums[0] ? col.albums[0].emblem : "";
+            const title = getCollectionTitle(col);
+            const subLine = `${col.period} · ${col.totalCards} Cards`;
+            const badgeClass = archived ? "archive" : "mint";
+            const badgeText = selected ? (archived ? "Viewing" : "Active") : (archived ? "Archive" : "Active");
             return `
-                <button type="button" class="season-pill-btn ${active ? "active" : ""}" data-season-idx="${idx}" role="tab" aria-selected="${active}">
-                    ${firstEmblem ? `<img src="${esc(firstEmblem)}" alt="" class="season-pill-emblem">` : ""}
-                    <span>${esc(getCollectionTitle(col))}</span>
-                    <span class="season-pill-tag">${esc(col.badge || `${col.totalCards}`)}</span>
+                <button type="button" class="drawer-event-item ${selected ? "is-selected" : ""}" data-season-idx="${idx}" aria-current="${selected ? "true" : "false"}">
+                    ${iconSrc ? `<img src="${esc(iconSrc)}" alt="" class="drawer-event-icon is-emblem" loading="lazy">` : ""}
+                    <span class="drawer-event-meta">
+                        <span class="drawer-event-title">${esc(title)}</span>
+                        <span class="drawer-event-sub tabular">${esc(subLine)}</span>
+                    </span>
+                    <span class="drawer-pill-badge ${badgeClass}">${esc(badgeText)}</span>
                 </button>
             `;
-        }).join("");
+        };
+
+        let html = "";
+        if (activeCols.length) {
+            html += `<div class="drawer-event-subhead">Current Season</div>`;
+            html += activeCols.map(item => renderRow(item, false)).join("");
+        }
+        if (archivedCols.length) {
+            html += `<div class="drawer-event-subhead">Archived Collections (${archivedCols.length})</div>`;
+            html += archivedCols.map(item => renderRow(item, true)).join("");
+        }
+        html += `<div class="drawer-event-hint">Past card collections stay preserved here as new seasonal sets arrive.</div>`;
+        drawerColList.innerHTML = html;
+    }
+
+    function selectCollection(idx) {
+        if (idx < 0 || idx >= collections.length) return;
+        const changed = idx !== activeColIdx;
+        activeColIdx = idx;
+        renderGallery();
+        if (changed) window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
     function renderGallery() {
         const col = getActiveCol();
-        document.getElementById("cardSeasonTitle").textContent = getCollectionTitle(col);
+        const colTitle = getCollectionTitle(col);
+        const isArchived = Boolean(col.archived);
+
+        document.getElementById("cardSeasonTitle").textContent = colTitle;
         document.getElementById("cardSeasonPeriod").textContent = col.period;
-        renderSeasonSwitcher();
+        if (cardSeasonSub) {
+            cardSeasonSub.textContent = col.subtitle || "Preserved seasonal card artwork and circular album emblems — tap any card to inspect.";
+        }
+        if (cardSeasonPill) {
+            cardSeasonPill.classList.toggle("is-archived", isArchived);
+        }
+        if (cardHeroArtImg && col.heroImage) {
+            if (cardHeroArtImg.getAttribute("src") !== col.heroImage) {
+                cardHeroArtImg.src = col.heroImage;
+            }
+            cardHeroArtImg.alt = `${colTitle} Key Art`;
+            cardHeroArtImg.style.objectPosition = col.heroPos || "center 35%";
+        }
+        if (drawerCollectionName) {
+            drawerCollectionName.textContent = colTitle;
+        }
+        if (cardArchiveBanner) {
+            cardArchiveBanner.style.display = isArchived ? "flex" : "none";
+            if (isArchived && cardArchiveBannerText) {
+                cardArchiveBannerText.textContent = `Viewing Archived Collection · ${colTitle}`;
+            }
+        }
+        renderDrawerCollectionIndex();
 
         const q = searchQuery.trim().toLowerCase();
         let shownCount = 0;
@@ -401,14 +467,46 @@
     // -----------------------------------------------------------------
     // Events & Wiring
     // -----------------------------------------------------------------
-    document.getElementById("seasonSwitcherRow").addEventListener("click", e => {
-        const btn = e.target.closest("[data-season-idx]");
-        if (!btn) return;
-        const idx = Number(btn.dataset.seasonIdx);
-        if (idx === activeColIdx) return;
-        activeColIdx = idx;
-        renderGallery();
-    });
+    if (drawerColToggle && drawerColAccordion) {
+        drawerColToggle.addEventListener("click", () => {
+            const open = drawerColAccordion.classList.toggle("is-open");
+            drawerColToggle.setAttribute("aria-expanded", String(open));
+        });
+    }
+
+    if (drawerColList) {
+        drawerColList.addEventListener("click", e => {
+            const btn = e.target.closest("[data-season-idx]");
+            if (!btn) return;
+            const idx = Number(btn.dataset.seasonIdx);
+            closeOverlays();
+            selectCollection(idx);
+        });
+    }
+
+    if (returnActiveColBtn) {
+        returnActiveColBtn.addEventListener("click", () => {
+            const activeIdx = collections.findIndex(c => !c.archived);
+            selectCollection(activeIdx >= 0 ? activeIdx : 0);
+        });
+    }
+
+    const copyDiscordBtn = document.getElementById("copyDiscordBtn");
+    const discordCopyLabel = document.getElementById("discordCopyLabel");
+    if (copyDiscordBtn) {
+        copyDiscordBtn.addEventListener("click", async () => {
+            try {
+                await navigator.clipboard.writeText("Benni1433");
+            } catch (_) {
+                // fallback silent
+            }
+            if (discordCopyLabel) {
+                discordCopyLabel.textContent = "Copied!";
+                setTimeout(() => { discordCopyLabel.textContent = "Discord"; }, 1800);
+            }
+            showToast("Copied Discord username: Benni1433");
+        });
+    }
 
     document.getElementById("cardSearchInput").addEventListener("input", e => {
         searchQuery = e.target.value || "";
