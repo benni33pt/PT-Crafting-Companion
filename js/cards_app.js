@@ -194,41 +194,76 @@
         return p;
     }
 
-    async function openCardLightbox(cardIdx, transitionMode = "open") {
+    let isLightboxFlipping = false;
+
+    function populateLightboxDom(cardIdx) {
         const col = getActiveCol();
         const cards = getAllCards(col);
         const card = cards[cardIdx];
         if (!card) return;
-
-        // Preload target card before animating so iOS Safari never freezes mid-3D spin
-        await preloadCardImage(card.image);
-        // Warm next & previous cards in the background
-        const prevIdx = (cardIdx - 1 + cards.length) % cards.length;
-        const nextIdx = (cardIdx + 1) % cards.length;
-        preloadCardImage(cards[prevIdx].image);
-        preloadCardImage(cards[nextIdx].image);
-
         currentLightboxCardIdx = cardIdx;
         const album = col.albums[card.albumIndex - 1];
         const title = getCardTitle(card);
         const albumTitle = getAlbumTitle(album);
         const isGold = Boolean(card.gold);
         const starSrc = card.stars && cardUI.stars[card.stars] ? cardUI.stars[card.stars] : "";
-        const animClass = transitionMode === "next"
-            ? "is-step-next"
-            : (transitionMode === "prev" ? "is-step-prev" : (transitionMode === "open" ? "is-spinning-in" : ""));
 
+        const card3d = document.getElementById("lightboxCard3d");
+        if (!card3d) return;
+        card3d.classList.toggle("is-gold", isGold);
+        const artImg = document.getElementById("lbArtImg");
+        if (artImg) { artImg.src = card.image; artImg.alt = title; }
+        const frameImg = document.getElementById("lbGoldFrame");
+        if (frameImg) {
+            frameImg.style.display = (isGold && cardUI.goldFrame) ? "block" : "none";
+            if (isGold && cardUI.goldFrame) frameImg.src = cardUI.goldFrame;
+        }
+        const starImg = document.getElementById("lbStarsImg");
+        if (starImg) {
+            starImg.style.display = starSrc ? "block" : "none";
+            if (starSrc) { starImg.src = starSrc; starImg.alt = `${card.stars} stars`; }
+        }
+        const albEmblem = document.getElementById("lbAlbumEmblem");
+        if (albEmblem) {
+            albEmblem.style.display = album.emblem ? "block" : "none";
+            if (album.emblem) albEmblem.src = album.emblem;
+        }
+        const albLabel = document.getElementById("lbAlbumLabel");
+        if (albLabel) albLabel.textContent = `${album.secret ? "Secret R2" : `Album #${album.index}`} · ${albumTitle}`;
+        const titleEl = document.getElementById("lbTitle");
+        if (titleEl) titleEl.textContent = title;
+        const subEl = document.getElementById("lbSub");
+        if (subEl) subEl.textContent = `${getCollectionTitle(col)} · Card ${card.idx + 1} of ${col.totalCards}${isGold ? " · Golden Card" : (album.secret ? " · Secret Album (R2)" : "")}`;
+        const rateEl = document.getElementById("lbRateLine");
+        if (rateEl) {
+            if (card.dropRateR1 || card.dropRateR2) {
+                rateEl.style.display = "block";
+                rateEl.innerHTML = `Regular Card Pack: ${[card.dropRateR1 ? `R1 <strong>${esc(card.dropRateR1)}</strong>` : "", card.dropRateR2 ? `R2 <strong>${esc(card.dropRateR2)}</strong>` : ""].filter(Boolean).join(" · ")}`;
+            } else {
+                rateEl.style.display = "none";
+                rateEl.innerHTML = "";
+            }
+        }
+        const saveBtn = document.getElementById("lbSaveBtn");
+        if (saveBtn) {
+            saveBtn.href = card.image;
+            saveBtn.download = `${title.replace(/[^a-zA-Z0-9 _-]/g, "")}.png`;
+        }
+    }
+
+    function ensureLightboxShell() {
+        if (document.getElementById("lightboxCard3d")) return;
         lightboxBody.innerHTML = `
             <button type="button" class="glass-icon-btn modal-close-corner" id="lightboxCloseBtn" aria-label="Close viewer">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
             </button>
 
             <div class="lightbox-stage-wrap">
-                <div class="lightbox-card-3d ${isGold ? "is-gold" : ""} ${animClass}" id="lightboxCard3d">
+                <div class="lightbox-card-3d" id="lightboxCard3d">
                     <div class="lightbox-face lightbox-face-front">
-                        <img src="${esc(card.image)}" alt="${esc(title)}" class="lightbox-art">
-                        ${isGold && cardUI.goldFrame ? `<img src="${esc(cardUI.goldFrame)}" alt="" class="lightbox-gold-frame" aria-hidden="true">` : ""}
-                        ${starSrc ? `<img src="${esc(starSrc)}" alt="${card.stars} stars" class="lightbox-stars">` : ""}
+                        <img id="lbArtImg" src="" alt="" class="lightbox-art">
+                        <img id="lbGoldFrame" src="" alt="" class="lightbox-gold-frame" aria-hidden="true" style="display:none;">
+                        <img id="lbStarsImg" src="" alt="" class="lightbox-stars" style="display:none;">
                         <div class="lightbox-glare" id="lightboxGlare"></div>
                     </div>
                     <div class="lightbox-face lightbox-face-back">
@@ -240,39 +275,31 @@
 
             <div class="lightbox-meta">
                 <div class="lightbox-album-row">
-                    ${album.emblem ? `<img src="${esc(album.emblem)}" alt="">` : ""}
-                    <span>${album.secret ? "Secret R2" : `Album #${album.index}`} · ${esc(albumTitle)}</span>
+                    <img id="lbAlbumEmblem" src="" alt="" style="display:none;">
+                    <span id="lbAlbumLabel"></span>
                 </div>
-                <h2 class="lightbox-title">${esc(title)}</h2>
-                <div class="lightbox-sub tabular">${esc(getCollectionTitle(col))} · Card ${card.idx + 1} of ${col.totalCards}${album.secret ? " · Secret Album (R2)" : ""}</div>
-                ${(card.dropRateR1 || card.dropRateR2) ? `
-                    <div class="lightbox-rate-line tabular">
-                        Regular Card Pack: ${[card.dropRateR1 ? `R1 <strong>${esc(card.dropRateR1)}</strong>` : "", card.dropRateR2 ? `R2 <strong>${esc(card.dropRateR2)}</strong>` : ""].filter(Boolean).join(" · ")}
-                    </div>
-                ` : ""}
+                <h2 class="lightbox-title" id="lbTitle"></h2>
+                <div class="lightbox-sub tabular" id="lbSub"></div>
+                <div class="lightbox-rate-line tabular" id="lbRateLine" style="display:none;"></div>
             </div>
 
             <div class="lightbox-controls">
                 <button type="button" class="action-chip" id="lbPrevBtn" aria-label="Previous card">← Prev</button>
-                <a class="action-chip primary" href="${esc(card.image)}" download="${esc(title.replace(/[^a-zA-Z0-9 _-]/g, ''))}.png" style="text-decoration:none;">Save Art</a>
+                <a class="action-chip primary" id="lbSaveBtn" href="#" download style="text-decoration:none;">Save Art</a>
                 <button type="button" class="action-chip" id="lbNextBtn" aria-label="Next card">Next →</button>
             </div>
         `;
 
-        scrim.classList.add("open");
-        lightbox.classList.add("open");
-
         const card3d = document.getElementById("lightboxCard3d");
         const glare = document.getElementById("lightboxGlare");
 
-        // Clear entrance class once finished so interactive 3D tilt works cleanly
         card3d.addEventListener("animationend", () => {
-            card3d.classList.remove("is-spinning-in", "is-manual-spin", "is-step-next", "is-step-prev");
+            card3d.classList.remove("is-spinning-in", "is-manual-spin", "is-flip-in-next", "is-flip-in-prev");
+            isLightboxFlipping = false;
         });
 
-        // Interactive mouse 3D tilt + holographic glare
         card3d.addEventListener("pointermove", e => {
-            if (e.pointerType !== "mouse") return;
+            if (e.pointerType !== "mouse" || isLightboxFlipping) return;
             if (card3d.classList.contains("is-spinning-in") || card3d.classList.contains("is-manual-spin")) return;
             const rect = card3d.getBoundingClientRect();
             const px = (e.clientX - rect.left) / rect.width;
@@ -290,20 +317,70 @@
             card3d.style.transform = "";
         });
 
-        // Tap card itself for a gentle 360° flip Easter egg
-        const triggerSpin = () => {
+        card3d.addEventListener("click", () => {
+            if (isLightboxFlipping) return;
             card3d.style.transform = "";
-            card3d.classList.remove("is-spinning-in", "is-manual-spin");
+            card3d.classList.remove("is-spinning-in", "is-manual-spin", "is-flip-in-next", "is-flip-in-prev");
             void card3d.offsetWidth;
             card3d.classList.add("is-manual-spin");
-        };
-        card3d.addEventListener("click", triggerSpin);
+        });
+
         document.getElementById("lightboxCloseBtn").addEventListener("click", closeOverlays);
         document.getElementById("lbPrevBtn").addEventListener("click", () => {
-            openCardLightbox((cardIdx - 1 + cards.length) % cards.length, "prev");
+            if (currentLightboxCardIdx === null) return;
+            const total = getAllCards().length;
+            openCardLightbox((currentLightboxCardIdx - 1 + total) % total, "prev");
         });
         document.getElementById("lbNextBtn").addEventListener("click", () => {
-            openCardLightbox((cardIdx + 1) % cards.length, "next");
+            if (currentLightboxCardIdx === null) return;
+            const total = getAllCards().length;
+            openCardLightbox((currentLightboxCardIdx + 1) % total, "next");
+        });
+    }
+
+    async function openCardLightbox(cardIdx, transitionMode = "open") {
+        if (isLightboxFlipping && transitionMode !== "open") return;
+        const col = getActiveCol();
+        const cards = getAllCards(col);
+        const card = cards[cardIdx];
+        if (!card) return;
+
+        ensureLightboxShell();
+        const card3d = document.getElementById("lightboxCard3d");
+
+        // Preload target card & warm adjacent cards before spinning
+        await preloadCardImage(card.image);
+        const prevIdx = (cardIdx - 1 + cards.length) % cards.length;
+        const nextIdx = (cardIdx + 1) % cards.length;
+        preloadCardImage(cards[prevIdx].image);
+        preloadCardImage(cards[nextIdx].image);
+
+        if (transitionMode === "next" || transitionMode === "prev") {
+            isLightboxFlipping = true;
+            card3d.style.transform = "";
+            card3d.classList.remove("is-spinning-in", "is-manual-spin", "is-flip-in-next", "is-flip-in-prev", "is-flip-out-next", "is-flip-out-prev");
+            const outCls = transitionMode === "next" ? "is-flip-out-next" : "is-flip-out-prev";
+            const inCls = transitionMode === "next" ? "is-flip-in-next" : "is-flip-in-prev";
+            card3d.classList.add(outCls);
+            setTimeout(() => {
+                populateLightboxDom(cardIdx);
+                card3d.classList.remove(outCls);
+                void card3d.offsetWidth;
+                card3d.classList.add(inCls);
+            }, 145);
+            return;
+        }
+
+        // Initial open: populate & show modal first, then kick off 3D spin on next GPU frame
+        populateLightboxDom(cardIdx);
+        card3d.style.transform = "";
+        card3d.classList.remove("is-spinning-in", "is-manual-spin", "is-flip-in-next", "is-flip-in-prev", "is-flip-out-next", "is-flip-out-prev");
+        scrim.classList.add("open");
+        lightbox.classList.add("open");
+        requestAnimationFrame(() => {
+            requestAnimationFrame(() => {
+                card3d.classList.add("is-spinning-in");
+            });
         });
     }
 

@@ -427,9 +427,7 @@
     gap: 14px;
     padding: 22px 20px 20px;
     border-radius: 26px;
-    background: rgba(18, 14, 30, 0.94);
-    backdrop-filter: blur(24px);
-    -webkit-backdrop-filter: blur(24px);
+    background: rgba(18, 14, 30, 0.98);
     border: 1px solid rgba(255, 255, 255, 0.14);
     box-shadow: 0 28px 70px rgba(0, 0, 0, 0.68);
 }
@@ -452,29 +450,39 @@
 }
 
 .lightbox-card-3d.is-spinning-in {
-    animation: cardSpinEntrance 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation: cardSpinEntrance 580ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .lightbox-card-3d.is-manual-spin {
-    animation: cardManualSpin 640ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation: cardManualSpin 560ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-.lightbox-card-3d.is-step-next {
-    animation: cardStepNext 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.lightbox-card-3d.is-flip-out-next {
+    transition: transform 145ms ease-in;
+    transform: rotateY(90deg) scale(0.95);
 }
 
-.lightbox-card-3d.is-step-prev {
-    animation: cardStepPrev 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+.lightbox-card-3d.is-flip-out-prev {
+    transition: transform 145ms ease-in;
+    transform: rotateY(-90deg) scale(0.95);
 }
 
-@keyframes cardStepNext {
-    0% { opacity: 0.25; transform: translateX(34px) rotateY(-18deg) scale(0.94); }
-    100% { opacity: 1; transform: translateX(0) rotateY(0deg) scale(1); }
+.lightbox-card-3d.is-flip-in-next {
+    animation: cardFlipInNext 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-@keyframes cardStepPrev {
-    0% { opacity: 0.25; transform: translateX(-34px) rotateY(18deg) scale(0.94); }
-    100% { opacity: 1; transform: translateX(0) rotateY(0deg) scale(1); }
+.lightbox-card-3d.is-flip-in-prev {
+    animation: cardFlipInPrev 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes cardFlipInNext {
+    0% { transform: rotateY(-90deg) scale(0.95); }
+    100% { transform: rotateY(0deg) scale(1); }
+}
+
+@keyframes cardFlipInPrev {
+    0% { transform: rotateY(90deg) scale(0.95); }
+    100% { transform: rotateY(0deg) scale(1); }
 }
 
 @keyframes cardSpinEntrance {
