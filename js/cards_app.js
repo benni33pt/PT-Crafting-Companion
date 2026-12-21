@@ -258,7 +258,7 @@
         const titleEl = document.getElementById("lbTitle");
         if (titleEl) titleEl.textContent = title;
         const subEl = document.getElementById("lbSub");
-        if (subEl) subEl.textContent = `${getCollectionTitle(col)} · Card ${card.idx + 1} of ${col.totalCards}${isGold ? " · Golden Card" : (album.secret ? " · Secret Album (R2)" : "")}`;
+        if (subEl) subEl.textContent = `${getCollectionTitle(col)} · Card ${card.idx + 1} of ${col.totalCards}`;
         const rateEl = document.getElementById("lbRateLine");
         if (rateEl) {
             if (card.dropRateR1 || card.dropRateR2) {
@@ -340,14 +340,6 @@
 
         card3d.addEventListener("pointerleave", () => {
             card3d.style.transform = "";
-        });
-
-        card3d.addEventListener("click", () => {
-            if (isLightboxFlipping) return;
-            card3d.style.transform = "";
-            card3d.classList.remove("is-spinning-in", "is-manual-spin", "is-flip-in-next", "is-flip-in-prev");
-            void card3d.offsetWidth;
-            card3d.classList.add("is-manual-spin");
         });
 
         document.getElementById("lightboxCloseBtn").addEventListener("click", closeOverlays);

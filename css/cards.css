@@ -345,7 +345,7 @@
     aspect-ratio: 201 / 256;
     overflow: hidden;
     background: #120e1c;
-    border-radius: 13px 13px 0 0;
+    border-radius: 12px;
 }
 
 .museum-card-art {
@@ -465,16 +465,11 @@
     position: relative;
     transform-style: preserve-3d;
     border-radius: 22px;
-    cursor: grab;
     will-change: transform;
 }
 
 .lightbox-card-3d.is-spinning-in {
-    animation: cardSpinEntrance 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.lightbox-card-3d.is-manual-spin {
-    animation: cardManualSpin 540ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation: cardPopIn 240ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .lightbox-card-3d.is-flip-out-next {
@@ -495,9 +490,9 @@
     animation: cardFlipInPrev 220ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-@keyframes cardSpinEntrance {
-    0% { transform: scale(0.84) rotateY(-180deg); opacity: 0.25; }
-    100% { transform: scale(1) rotateY(0deg); opacity: 1; }
+@keyframes cardPopIn {
+    0% { transform: scale(0.88) translateY(10px); opacity: 0; }
+    100% { transform: scale(1) translateY(0); opacity: 1; }
 }
 
 @keyframes cardFlipInNext {
