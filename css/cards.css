@@ -6,38 +6,31 @@
      name pills, and 60fps 3D card-to-card lightbox showcase
    ===================================================================== */
 
+/* Hide full-screen fixed overlays with display:none at rest so iOS 26 Safari's
+   Liquid Glass edge-sampler NEVER reads a transparent inset:0 layer over the top/bottom bars */
 .cards-page .overlay-scrim {
+    display: none;
     background: rgba(6, 4, 14, 0.82);
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
+}
+
+.cards-page .overlay-scrim.open {
+    display: block;
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
 }
 
 .cards-page .brand-chip {
     text-decoration: none;
 }
 
-/* Solid iOS 26 Safari / PWA top-bar shield (blocks status-bar scroll-through) */
-.cards-page .top-safe-cap {
-    position: fixed;
-    top: -80px;
-    left: 0;
-    right: 0;
-    height: calc(80px + env(safe-area-inset-top, 0px));
-    background-color: #0A0812;
-    z-index: 125;
-    transform: translateZ(0);
-    -webkit-transform: translateZ(0);
-}
-
+/* Match index.html's exact sticky nav-shell + top-safe-cap + bottom-safe-cap so iOS 26 Safari
+   consistently samples solid #0A0812 for both the top status bar and bottom URL bar */
 .cards-page .nav-shell {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    z-index: 120;
+    background-color: #0A0812;
     background: #0A0812;
-    transform: translateZ(0);
-    -webkit-transform: translateZ(0);
 }
 
 .cards-page .nav-shell::after {
@@ -46,9 +39,20 @@
     left: 0;
     right: 0;
     top: 100%;
-    height: 16px;
+    height: 14px;
     background: linear-gradient(180deg, #0A0812 0%, rgba(10, 8, 18, 0) 100%);
     pointer-events: none;
+}
+
+.bottom-safe-cap {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: env(safe-area-inset-bottom, 0px);
+    background-color: #0A0812;
+    pointer-events: none;
+    z-index: 116;
 }
 
 /* Unified Liquid-Glass Nav Center Pill & Back Chip */
@@ -116,7 +120,6 @@
 }
 
 .cards-workspace {
-    padding-top: calc(env(safe-area-inset-top, 0px) + 74px);
     padding-bottom: calc(64px + env(safe-area-inset-bottom));
 }
 
@@ -437,18 +440,22 @@
     position: fixed;
     inset: 0;
     z-index: 220;
-    display: flex;
+    display: none;
     align-items: center;
     justify-content: center;
     padding: 20px;
-    opacity: 0;
     pointer-events: none;
-    transition: opacity 220ms ease;
 }
 
 .card-lightbox.open {
-    opacity: 1;
+    display: flex;
     pointer-events: auto;
+    animation: lightboxFadeIn 180ms ease forwards;
+}
+
+@keyframes lightboxFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
 }
 
 .card-lightbox-inner {

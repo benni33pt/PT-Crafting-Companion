@@ -454,14 +454,14 @@
             return;
         }
 
-        // Initial open: grid image is already decoded, so animate immediately with zero rAF flash/hitch
+        // Initial open: show lightbox first (display:flex) so pop-in animation plays cleanly
         populateLightboxDom(cardIdx);
         card3d.style.transform = "";
         card3d.classList.remove("is-spinning-in", "is-manual-spin", "is-flip-in-next", "is-flip-in-prev", "is-flip-out-next", "is-flip-out-prev");
-        void card3d.offsetWidth;
-        card3d.classList.add("is-spinning-in");
         scrim.classList.add("open");
         lightbox.classList.add("open");
+        void card3d.offsetWidth;
+        card3d.classList.add("is-spinning-in");
     }
 
     // -----------------------------------------------------------------
