@@ -2,18 +2,26 @@
     "use strict";
 
     const CRAFT_SLOTS = 4;
-    const activeEvent = getEventById(PT_ACTIVE_EVENT_ID);
-    const dataset = getEventDataset(activeEvent);
-    const allItems = [...dataset.items, ...dataset.pets];
+    const CURRENT_SCHEMA_VERSION = "3";
 
-    // Build Material Metadata Index (event glossary + core glossary)
-    const glossaryMap = new Map();
-    [...dataset.glossary, ...(typeof coreGlossary !== "undefined" ? coreGlossary : [])].forEach(entry => {
-        if (!entry || !entry.name) return;
-        if (!glossaryMap.has(entry.name) || (!glossaryMap.get(entry.name).image && entry.image)) {
-            glossaryMap.set(entry.name, entry);
-        }
-    });
+    const DEFAULT_COLLECTION_META = {
+        critter: { pill: "Critters", heading: "Event Critters (Net)", accent: "var(--accent-rose)" },
+        excavation: { pill: "Excavation", heading: "Excavation Relics", accent: "var(--accent-pet)" },
+        fish: { pill: "Fish", heading: "Event Fish", accent: "#60A5FA" },
+        crop: { pill: "Crops", heading: "Event Crops", accent: "var(--accent-mint)" },
+        pet: { pill: "Pets", heading: "Event Pets", accent: "var(--accent-pet)", isPet: true }
+    };
+
+    let activeEvent = null;
+    let dataset = { items: [], pets: [], glossary: [] };
+    let allItems = [];
+    let glossaryMap = new Map();
+    let usedMaterialNames = new Set();
+    let validItemIds = new Set();
+    let STORE_QTY = "";
+    let STORE_DONE = "";
+    let STORE_OWNED = "";
+    let STORE_SCHEMA = "";
 
     /* =================================================================
        PRODUCTION PERSISTENCE & LOSSLESS v2 -> v3 MIGRATION
@@ -23,11 +31,14 @@
          v3 stores `quantities` as static project goals (remaining = goal - done).
          One-time migration computes goal = legacyRemaining + legacyCompleted.
        ================================================================= */
-    const STORE_QTY = `pt2_${activeEvent.id}_quantities`;
-    const STORE_DONE = `pt2_${activeEvent.id}_completed`;
-    const STORE_OWNED = `pt2_${activeEvent.id}_owned`;
-    const STORE_SCHEMA = `pt2_${activeEvent.id}_schema_version`;
-    const CURRENT_SCHEMA_VERSION = "3";
+    function getEventStorageKeys(eventId) {
+        return {
+            qty: `pt2_${eventId}_quantities`,
+            done: `pt2_${eventId}_completed`,
+            owned: `pt2_${eventId}_owned`,
+            schema: `pt2_${eventId}_schema_version`
+        };
+    }
 
     function loadJson(key, fallback) {
         try {
@@ -38,12 +49,13 @@
         }
     }
 
-    function loadAndMigrateState() {
-        const rawQty = loadJson(STORE_QTY, {});
-        const rawDone = loadJson(STORE_DONE, {});
-        const rawOwned = loadJson(STORE_OWNED, {});
+    function loadAndMigrateState(eventId) {
+        const keys = getEventStorageKeys(eventId);
+        const rawQty = loadJson(keys.qty, {});
+        const rawDone = loadJson(keys.done, {});
+        const rawOwned = loadJson(keys.owned, {});
         let schemaVer = null;
-        try { schemaVer = localStorage.getItem(STORE_SCHEMA); } catch {}
+        try { schemaVer = localStorage.getItem(keys.schema); } catch {}
 
         const quantities = {};
         const completed = {};
@@ -68,10 +80,10 @@
                 if (legacyDone > 0) completed[id] = legacyDone;
             });
             try {
-                localStorage.setItem(STORE_QTY, JSON.stringify(quantities));
-                localStorage.setItem(STORE_DONE, JSON.stringify(completed));
-                localStorage.setItem(STORE_OWNED, JSON.stringify(owned));
-                localStorage.setItem(STORE_SCHEMA, CURRENT_SCHEMA_VERSION);
+                localStorage.setItem(keys.qty, JSON.stringify(quantities));
+                localStorage.setItem(keys.done, JSON.stringify(completed));
+                localStorage.setItem(keys.owned, JSON.stringify(owned));
+                localStorage.setItem(keys.schema, CURRENT_SCHEMA_VERSION);
             } catch {}
         } else {
             Object.entries(rawQty || {}).forEach(([id, v]) => {
@@ -83,13 +95,30 @@
                 const n = Math.min(goal, Math.max(0, parseInt(v, 10) || 0));
                 if (n > 0) completed[id] = n;
             });
-            try { localStorage.setItem(STORE_SCHEMA, CURRENT_SCHEMA_VERSION); } catch {}
+            try { localStorage.setItem(keys.schema, CURRENT_SCHEMA_VERSION); } catch {}
         }
 
         return { quantities, completed, owned };
     }
 
-    const migrated = loadAndMigrateState();
+    function applyEventTheme(ev) {
+        const root = document.documentElement.style;
+        const t = (ev && ev.theme) || {};
+        if (t.accent) root.setProperty("--accent-gold", t.accent);
+        if (t.accentSoft) root.setProperty("--accent-gold-soft", t.accentSoft);
+        if (t.accentSecondary) root.setProperty("--accent-rose", t.accentSecondary);
+        if (t.accentSecondarySoft) root.setProperty("--accent-rose-soft", t.accentSecondarySoft);
+        if (t.accentTertiary) root.setProperty("--accent-mint", t.accentTertiary);
+        if (t.accentTertiarySoft) root.setProperty("--accent-mint-soft", t.accentTertiarySoft);
+        if (t.accentPet) root.setProperty("--accent-pet", t.accentPet);
+        if (t.accentPetSoft) root.setProperty("--accent-pet-soft", t.accentPetSoft);
+        if (t.glowPrimary) root.setProperty("--glow-primary", t.glowPrimary);
+        if (t.glowSecondary) root.setProperty("--glow-secondary", t.glowSecondary);
+        if (t.glowTertiary) root.setProperty("--glow-tertiary", t.glowTertiary);
+        root.setProperty("--hero-pos", (ev && ev.heroPosition) || "center 62%");
+        root.setProperty("--hero-compact-pos", (ev && ev.heroCompactPosition) || "center 56%");
+    }
+
     const state = {
         tab: "calculator",
         category: "furniture",
@@ -97,10 +126,67 @@
         selectedOnly: false,
         sort: "default",
         loreFilter: "all",
-        quantities: migrated.quantities,
-        completed: migrated.completed,
-        owned: migrated.owned
+        quantities: {},
+        completed: {},
+        owned: {}
     };
+
+    function loadEventContext(eventId) {
+        activeEvent = getEventById(eventId);
+        dataset = getEventDataset(activeEvent);
+        allItems = [...dataset.items, ...dataset.pets];
+        validItemIds = new Set(allItems.map(i => i.id));
+
+        usedMaterialNames = new Set();
+        allItems.forEach(item => {
+            if (item.mats) Object.keys(item.mats).forEach(m => usedMaterialNames.add(m));
+        });
+
+        glossaryMap = new Map();
+        [...dataset.glossary, ...(typeof coreGlossary !== "undefined" ? coreGlossary : [])].forEach(entry => {
+            if (!entry || !entry.name) return;
+            if (!glossaryMap.has(entry.name) || (!glossaryMap.get(entry.name).image && entry.image)) {
+                glossaryMap.set(entry.name, entry);
+            }
+        });
+
+        const keys = getEventStorageKeys(activeEvent.id);
+        STORE_QTY = keys.qty;
+        STORE_DONE = keys.done;
+        STORE_OWNED = keys.owned;
+        STORE_SCHEMA = keys.schema;
+
+        const loaded = loadAndMigrateState(activeEvent.id);
+        state.quantities = loaded.quantities;
+        state.completed = loaded.completed;
+        state.owned = loaded.owned;
+
+        applyEventTheme(activeEvent);
+    }
+
+    function resolveInitialEventId() {
+        try {
+            const url = new URL(window.location.href);
+            const syncParam = url.searchParams.get("sync");
+            if (syncParam && syncParam.trim().toUpperCase().startsWith("PT2:")) {
+                const rawB64 = syncParam.trim().slice(4).replace(/\s+/g, "").replace(/-/g, "+").replace(/_/g, "/");
+                const pad = rawB64.length % 4 === 0 ? "" : "=".repeat(4 - (rawB64.length % 4));
+                const bin = atob(rawB64 + pad);
+                const bytes = Uint8Array.from(bin, ch => ch.charCodeAt(0));
+                const parsed = JSON.parse(new TextDecoder().decode(bytes));
+                if (parsed && parsed.e && PT_EVENTS.some(ev => ev.id === parsed.e)) {
+                    return parsed.e;
+                }
+            }
+            const evParam = url.searchParams.get("event");
+            if (evParam && PT_EVENTS.some(ev => ev.id === evParam)) {
+                return evParam;
+            }
+        } catch {}
+        return PT_ACTIVE_EVENT_ID;
+    }
+
+    loadEventContext(resolveInitialEventId());
 
     let inspectedItemId = null;
     let inspectedMaterialName = null;
@@ -521,7 +607,16 @@
     function updateCountdown() {
         const pill = document.getElementById("eventCountdownPill");
         const txt = document.getElementById("eventCountdown");
+        const archived = typeof isArchivedEvent === "function" && isArchivedEvent(activeEvent);
+        pill.classList.toggle("is-archived", archived);
+        if (archived) {
+            pill.classList.remove("ending-soon");
+            txt.textContent = activeEvent.eventPeriod ? `Archived · ${activeEvent.eventPeriod}` : "Archived Event";
+            pill.title = `${activeEvent.name} (${activeEvent.eventPeriod || "Archived Event"})`;
+            return;
+        }
         if (!activeEvent.endUtcISO) {
+            pill.classList.remove("ending-soon");
             txt.textContent = activeEvent.statusLabel || "Seasonal Workshop";
             return;
         }
@@ -687,6 +782,7 @@
             ? `<div class="search-scope-banner"><span>Searching <strong>all workshops</strong> for "${esc(state.search.trim())}"</span><span class="tabular"><strong>${list.length}</strong> ${list.length === 1 ? "match" : "matches"}</span></div>`
             : "";
 
+        const currencyShort = activeEvent.eventCurrencyShort || "Keys";
         grid.innerHTML = bannerHtml + list.map(item => {
             const goal = state.quantities[item.id] || 0;
             const done = Math.min(goal, state.completed[item.id] || 0);
@@ -703,7 +799,7 @@
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><polyline points="12 7 12 12 15 14"></polyline></svg>
                                 ${esc(fmtDuration(item.timeMinutes))}
                             </span>
-                            <span class="meta-tag key-tag stage-pill tabular">${keys.toLocaleString()} Keys</span>
+                            <span class="meta-tag key-tag stage-pill tabular">${keys.toLocaleString()} ${esc(currencyShort)}</span>
                         </div>
                         <img class="craft-stage-img" src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy" decoding="async">
                     </div>
@@ -1005,7 +1101,7 @@
                 <div class="kpi-sub tabular">${totalTime > 0 ? `${esc(fmtDuration(totalTime))} completed` : "Check off items on Checklist"}</div>
             </div>
             <div class="kpi-card">
-                <div class="kpi-label">Keys Needed</div>
+                <div class="kpi-label">${esc(activeEvent.eventCurrencyShort || "Keys")} Needed</div>
                 <div class="kpi-num tabular" style="color:${currReady ? "var(--accent-mint)" : "var(--accent-gold)"};">${currReady ? "✓ Ready" : remCurr.toLocaleString()}</div>
                 <div class="kpi-sub tabular">${ownedCurr > 0 ? `${ownedCurr.toLocaleString()} owned in bag` : "Remaining for your plan"}</div>
             </div>
@@ -1092,24 +1188,132 @@
     }
 
     /* =================================================================
-       RENDER: MATERIALS & LORE (Full 4-Section Clickable Catalog)
+       RENDER: MATERIALS & LORE (Full Event Collection + Crafting Index)
        ================================================================= */
-    function renderLore() {
-        const usedNames = new Set();
-        allItems.forEach(item => {
-            if (item.mats) Object.keys(item.mats).forEach(m => usedNames.add(m));
+    function getCollectionMeta(colKey) {
+        const custom = (activeEvent.collectionMeta && activeEvent.collectionMeta[colKey]) || {};
+        const fallback = DEFAULT_COLLECTION_META[colKey] || {
+            pill: colKey.charAt(0).toUpperCase() + colKey.slice(1),
+            heading: `${colKey.charAt(0).toUpperCase() + colKey.slice(1)} Collection`,
+            accent: "var(--accent-gold)"
+        };
+        return { ...fallback, ...custom };
+    }
+
+    function getEventCollectionKeys() {
+        const seen = [];
+        dataset.glossary.forEach(entry => {
+            const col = entry && entry.collection;
+            if (!col || col === "currency" || col === "material") return;
+            if (!seen.includes(col)) seen.push(col);
         });
+        return seen;
+    }
+
+    function renderLoreFilterPills() {
+        const colKeys = getEventCollectionKeys();
+        const filters = [{ key: "all", label: "All" }];
+
+        if (colKeys.length > 0) {
+            filters.push({ key: "crafting_mats", label: "Crafting Mats" });
+            colKeys.forEach(colKey => {
+                const meta = getCollectionMeta(colKey);
+                filters.push({ key: `col_${colKey}`, label: meta.pill });
+            });
+        } else {
+            filters.push({ key: "ev_mats", label: "Event Materials" });
+            filters.push({ key: "core_used", label: "Core Materials" });
+        }
+
+        if (dataset.items.length > 0) {
+            filters.push({ key: "ev_furn", label: `${activeEvent.shortName || activeEvent.workshopTitle} Lore` });
+        }
+        if (dataset.pets.length > 0) {
+            filters.push({ key: "ev_pets", label: activeEvent.petWorkshopTitle || "Pet Workshop" });
+        }
+
+        if (!filters.some(f => f.key === state.loreFilter)) {
+            state.loreFilter = "all";
+        }
+
+        loreRail.querySelectorAll("[data-lore-filter]").forEach(b => b.remove());
+        filters.forEach(f => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.setAttribute("role", "tab");
+            const active = state.loreFilter === f.key;
+            btn.setAttribute("aria-selected", String(active));
+            btn.className = `sub-pill-btn${active ? " active" : ""}`;
+            btn.dataset.loreFilter = f.key;
+            btn.textContent = f.label;
+            loreRail.appendChild(btn);
+        });
+
+        requestAnimationFrame(() => {
+            const activeBtn = loreRail.querySelector(".sub-pill-btn.active");
+            if (activeBtn) lorePill.positionTo(activeBtn, false);
+        });
+    }
+
+    function renderLore() {
         const eventGlossaryNames = new Set(dataset.glossary.map(g => g.name));
         const usedCore = (typeof coreGlossary !== "undefined" ? coreGlossary : []).filter(
-            c => usedNames.has(c.name) && !eventGlossaryNames.has(c.name)
+            c => usedMaterialNames.has(c.name) && !eventGlossaryNames.has(c.name)
         );
+        const colKeys = getEventCollectionKeys();
 
-        const sections = [
-            { key: "ev_mats", title: "Event Currency, Critters & Relics", color: "var(--accent-gold)", list: dataset.glossary, isCraft: false },
-            { key: "core_used", title: "Core Materials Used in This Event", color: "var(--accent-mint)", list: usedCore, isCraft: false },
-            { key: "ev_furn", title: `${activeEvent.workshopTitle} Lore`, color: "var(--accent-gold)", list: dataset.items, isCraft: true },
-            { key: "ev_pets", title: `${activeEvent.petWorkshopTitle} Lore`, color: "var(--accent-pet)", list: dataset.pets, isCraft: true }
-        ].filter(sec => state.loreFilter === "all" || state.loreFilter === sec.key);
+        let sections = [];
+        if (state.loreFilter === "crafting_mats") {
+            const craftingEventMats = dataset.glossary.filter(
+                g => usedMaterialNames.has(g.name) || g.collection === "currency"
+            );
+            sections = [
+                { key: "crafting_ev", title: "Event Crafting Materials", color: "var(--accent-gold)", list: craftingEventMats, isCraft: false, showCraftTag: false },
+                { key: "core_used", title: "Core Materials Used in This Event", color: "var(--accent-mint)", list: usedCore, isCraft: false, showCraftTag: false }
+            ];
+        } else if (colKeys.length > 0) {
+            const currencyAndGeneral = dataset.glossary.filter(
+                g => !g.collection || g.collection === "currency" || g.collection === "material"
+            );
+            const allSections = [];
+            if (currencyAndGeneral.length > 0) {
+                allSections.push({
+                    key: "ev_currency",
+                    title: currencyAndGeneral.length === 1 && currencyAndGeneral[0].collection === "currency"
+                        ? "Event Currency"
+                        : "Event Currency & Materials",
+                    color: "var(--accent-gold)",
+                    list: currencyAndGeneral,
+                    isCraft: false,
+                    showCraftTag: false
+                });
+            }
+            colKeys.forEach(colKey => {
+                const meta = getCollectionMeta(colKey);
+                allSections.push({
+                    key: `col_${colKey}`,
+                    title: meta.heading,
+                    color: meta.accent || "var(--accent-gold)",
+                    list: dataset.glossary.filter(g => g.collection === colKey),
+                    isCraft: false,
+                    isPetStyle: Boolean(meta.isPet),
+                    showCraftTag: true
+                });
+            });
+            allSections.push(
+                { key: "core_used", title: "Core Materials Used in This Event", color: "var(--accent-mint)", list: usedCore, isCraft: false, showCraftTag: false },
+                { key: "ev_furn", title: `${activeEvent.workshopTitle} Lore`, color: "var(--accent-gold)", list: dataset.items, isCraft: true },
+                { key: "ev_pets", title: `${activeEvent.petWorkshopTitle} Lore`, color: "var(--accent-pet)", list: dataset.pets, isCraft: true, isPetStyle: true }
+            );
+            sections = allSections.filter(sec => state.loreFilter === "all" || state.loreFilter === sec.key);
+        } else {
+            sections = [
+                { key: "ev_mats", title: "Event Currency & Materials", color: "var(--accent-gold)", list: dataset.glossary, isCraft: false, showCraftTag: false },
+                { key: "core_used", title: "Core Materials Used in This Event", color: "var(--accent-mint)", list: usedCore, isCraft: false, showCraftTag: false },
+                { key: "ev_furn", title: `${activeEvent.workshopTitle} Lore`, color: "var(--accent-gold)", list: dataset.items, isCraft: true },
+                { key: "ev_pets", title: `${activeEvent.petWorkshopTitle} Lore`, color: "var(--accent-pet)", list: dataset.pets, isCraft: true, isPetStyle: true }
+            ].filter(sec => state.loreFilter === "all" || state.loreFilter === sec.key);
+        }
 
         const container = document.getElementById("loreSectionsContainer");
         container.innerHTML = sections.map(sec => {
@@ -1118,14 +1322,24 @@
                 <h2 class="lore-section-heading" style="color:${sec.color};">${esc(sec.title)} (${sec.list.length})</h2>
                 <div class="lore-grid">
                     ${sec.list.map(entry => {
-                        const owned = !sec.isCraft ? (state.owned[entry.name] || 0) : 0;
+                        const isCraftingMat = !sec.isCraft && (usedMaterialNames.has(entry.name) || entry.name === activeEvent.eventCurrency);
+                        const owned = isCraftingMat ? (state.owned[entry.name] || 0) : 0;
+                        const dataAttr = sec.isCraft
+                            ? `data-inspect-item="${esc(entry.id)}"`
+                            : (isCraftingMat
+                                ? `data-open-material="${esc(entry.name)}"`
+                                : `data-inspect-collection="${esc(entry.name)}"`);
+                        const pedestalPet = sec.isPetStyle || sec.key === "ev_pets" || entry.collection === "pet";
                         return `
-                            <article class="lore-card" ${sec.isCraft ? `data-inspect-item="${esc(entry.id)}"` : `data-open-material="${esc(entry.name)}"`} role="button" tabindex="0">
-                                ${entry.image ? `<div class="lore-pedestal ${sec.key === "ev_pets" ? "is-pet" : ""}"><img src="${esc(entry.image)}" alt="${esc(entry.name)}" loading="lazy" decoding="async"></div>` : ""}
+                            <article class="lore-card" ${dataAttr} role="button" tabindex="0">
+                                ${entry.image ? `<div class="lore-pedestal ${pedestalPet ? "is-pet" : ""}"><img src="${esc(entry.image)}" alt="${esc(entry.name)}" loading="lazy" decoding="async"></div>` : ""}
                                 <div style="min-width:0; flex:1;">
                                     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
                                         <div style="font-family:var(--font-display); font-weight:600; font-size:0.98rem;">${esc(entry.name)}</div>
-                                        ${owned > 0 ? `<span class="meta-tag tabular" style="color:var(--accent-mint); background:var(--accent-mint-soft);">Own ${owned.toLocaleString()}</span>` : ""}
+                                        ${owned > 0
+                                            ? `<span class="meta-tag tabular" style="color:var(--accent-mint); background:var(--accent-mint-soft);">Own ${owned.toLocaleString()}</span>`
+                                            : (sec.showCraftTag && isCraftingMat ? `<span class="lore-mat-chip">Craft Mat</span>` : "")
+                                        }
                                     </div>
                                     ${entry.source ? `<span class="lore-source">${esc(entry.source)}</span>` : ""}
                                     ${entry.timeMinutes ? `<span class="lore-source tabular">${esc(fmtDuration(entry.timeMinutes))}</span>` : ""}
@@ -1207,6 +1421,35 @@
                     </button>
                 </div>
             </div>
+        `;
+        document.getElementById("modalCloseBtn").addEventListener("click", closeOverlays);
+        scrim.classList.add("open");
+        modal.classList.add("open");
+    }
+
+    function openCollectionModal(entryName) {
+        const entry = glossaryMap.get(entryName);
+        if (!entry) return;
+        inspectedItemId = null;
+        inspectedMaterialName = null;
+        const isPet = entry.collection === "pet";
+        const noteText = isPet
+            ? `${activeEvent.name} Pet Collection · Hatched from event egg`
+            : `${activeEvent.name} Event Collection · Not required for workshop recipes`;
+
+        document.getElementById("modalBody").innerHTML = `
+            <button type="button" class="glass-icon-btn modal-close-corner" id="modalCloseBtn" aria-label="Close modal">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+            <div class="modal-hero">
+                <div class="modal-sprite-pedestal ${isPet ? "is-pet" : ""}">
+                    ${entry.image ? `<img src="${esc(entry.image)}" alt="${esc(entry.name)}">` : ""}
+                </div>
+                <h2 class="modal-hero-title">${esc(entry.name)}</h2>
+                ${entry.source ? `<span class="lore-source" style="margin:0;">${esc(entry.source)}</span>` : ""}
+            </div>
+            ${entry.lore ? `<p class="modal-lore-quote">"${esc(entry.lore)}"</p>` : ""}
+            <div class="lore-collection-note">${esc(noteText)}</div>
         `;
         document.getElementById("modalCloseBtn").addEventListener("click", closeOverlays);
         scrim.classList.add("open");
@@ -1450,6 +1693,12 @@
             return;
         }
 
+        const colTarget = e.target.closest("[data-inspect-collection]");
+        if (colTarget) {
+            openCollectionModal(colTarget.dataset.inspectCollection);
+            return;
+        }
+
         const matTarget = e.target.closest("[data-open-material]");
         if (matTarget) {
             openMaterialModal(matTarget.dataset.openMaterial);
@@ -1528,7 +1777,7 @@
         }
     });
 
-    // Keyboard support for Checklist rows (Enter / Space)
+    // Keyboard support for Checklist rows & Lore cards (Enter / Space)
     document.addEventListener("keydown", e => {
         if (e.key !== "Enter" && e.key !== " ") return;
         const row = e.target.closest(".checklist-row[data-check-item]");
@@ -1537,6 +1786,12 @@
             const btn = row.querySelector(".check-draw-btn");
             if (btn) btn.click();
             else row.click();
+            return;
+        }
+        const loreCard = e.target.closest(".lore-card[role='button']");
+        if (loreCard) {
+            e.preventDefault();
+            loreCard.click();
         }
     });
 
@@ -1905,12 +2160,114 @@
     });
 
     document.getElementById("drawerOpenBtn").addEventListener("click", () => {
+        renderDrawerEventIndex();
         scrim.classList.add("open");
         drawer.classList.add("open");
     });
     document.getElementById("drawerCloseBtn").addEventListener("click", closeOverlays);
     scrim.addEventListener("click", closeOverlays);
     document.addEventListener("keydown", e => { if (e.key === "Escape") closeOverlays(); });
+
+    // Collapsible Event Index / Archive Menu inside Sidebar
+    const drawerEventAccordion = document.getElementById("drawerEventAccordion");
+    const drawerEventToggle = document.getElementById("drawerEventToggle");
+    const drawerEventList = document.getElementById("drawerEventList");
+    const drawerEventCountBadge = document.getElementById("drawerEventCountBadge");
+    const archiveBanner = document.getElementById("archiveBanner");
+    const archiveBannerText = document.getElementById("archiveBannerText");
+    const returnActiveEventBtn = document.getElementById("returnActiveEventBtn");
+
+    function getSavedEventProgressSummary(ev) {
+        if (!ev) return "";
+        const evData = getEventDataset(ev);
+        const totalFurn = evData.items.length;
+        if (!totalFurn) return "";
+        const keys = getEventStorageKeys(ev.id);
+        const rawQty = loadJson(keys.qty, {});
+        const rawDone = loadJson(keys.done, {});
+        let craftedFurn = 0;
+        let plannedCount = 0;
+        evData.items.forEach(item => {
+            const g = Math.max(0, parseInt(rawQty[item.id], 10) || 0);
+            const d = Math.min(g, Math.max(0, parseInt(rawDone[item.id], 10) || 0));
+            if (d > 0) craftedFurn++;
+            if (g > 0) plannedCount += g;
+        });
+        if (craftedFurn > 0) {
+            return craftedFurn >= totalFurn ? `${craftedFurn}/${totalFurn} ✓` : `${craftedFurn}/${totalFurn} crafted`;
+        }
+        return plannedCount > 0 ? `${plannedCount} queued` : "";
+    }
+
+    function renderDrawerEventIndex() {
+        if (!drawerEventList) return;
+        const events = Array.isArray(PT_EVENTS) ? PT_EVENTS : [];
+        if (drawerEventCountBadge) {
+            drawerEventCountBadge.textContent = String(events.length);
+        }
+
+        const activeEventsList = events.filter(ev => !(typeof isArchivedEvent === "function" && isArchivedEvent(ev)));
+        const archivedEventsList = events.filter(ev => typeof isArchivedEvent === "function" && isArchivedEvent(ev));
+
+        const renderRow = (ev, archived) => {
+            const selected = ev.id === activeEvent.id;
+            const iconSrc = ev.appIcon180 || ev.eventEmblem || ev.appIcon512 || "apple-touch-icon.png";
+            const progress = getSavedEventProgressSummary(ev);
+            const subParts = [ev.eventPeriod || ev.statusLabel || ""];
+            if (progress) subParts.push(progress);
+            const subLine = subParts.filter(Boolean).join(" · ");
+            const badgeClass = archived ? "archive" : "mint";
+            const badgeText = selected ? (archived ? "Viewing" : "Active") : (archived ? "Archive" : "Active");
+            return `
+                <button type="button" class="drawer-event-item ${selected ? "is-selected" : ""}" data-select-event="${esc(ev.id)}" aria-current="${selected ? "true" : "false"}">
+                    <img src="${esc(iconSrc)}" alt="" class="drawer-event-icon" loading="lazy">
+                    <span class="drawer-event-meta">
+                        <span class="drawer-event-title">${esc(ev.name)}</span>
+                        <span class="drawer-event-sub tabular">${esc(subLine)}</span>
+                    </span>
+                    <span class="drawer-pill-badge ${badgeClass}">${esc(badgeText)}</span>
+                </button>
+            `;
+        };
+
+        let html = "";
+        if (activeEventsList.length) {
+            html += `<div class="drawer-event-subhead">Active Event</div>`;
+            html += activeEventsList.map(ev => renderRow(ev, false)).join("");
+        }
+        if (archivedEventsList.length) {
+            html += `<div class="drawer-event-subhead">Archived Events (${archivedEventsList.length})</div>`;
+            html += archivedEventsList.map(ev => renderRow(ev, true)).join("");
+        } else {
+            html += `<div class="drawer-event-hint">Past events stay preserved here as new seasonal events arrive.</div>`;
+        }
+        drawerEventList.innerHTML = html;
+    }
+
+    if (drawerEventToggle && drawerEventAccordion) {
+        drawerEventToggle.addEventListener("click", () => {
+            const open = drawerEventAccordion.classList.toggle("is-open");
+            drawerEventToggle.setAttribute("aria-expanded", String(open));
+        });
+    }
+
+    if (drawerEventList) {
+        drawerEventList.addEventListener("click", (e) => {
+            const btn = e.target.closest("[data-select-event]");
+            if (!btn) return;
+            const targetId = btn.dataset.selectEvent;
+            closeOverlays();
+            if (targetId && targetId !== activeEvent.id) {
+                switchEvent(targetId);
+            }
+        });
+    }
+
+    if (returnActiveEventBtn) {
+        returnActiveEventBtn.addEventListener("click", () => {
+            switchEvent(PT_ACTIVE_EVENT_ID);
+        });
+    }
 
     document.getElementById("copyDiscordBtn").addEventListener("click", (e) => {
         const btn = e.currentTarget;
@@ -1935,7 +2292,6 @@
        CROSS-DEVICE PROGRESS TRANSFER (PT2: URL-SAFE BASE64 CODEC)
        Encodes goals (q), checkoffs (c), and owned bag stock (o).
        ================================================================= */
-    const validItemIds = new Set(allItems.map(i => i.id));
     const syncCard = document.getElementById("syncTransferCard");
     const copySyncLinkBtn = document.getElementById("copySyncLinkBtn");
     const copySyncLinkLabel = document.getElementById("copySyncLinkLabel");
@@ -2011,7 +2367,12 @@
                 return { error: "Unrecognized save code format." };
             }
             if (parsed.e && parsed.e !== activeEvent.id) {
-                return { error: `This code is for "${parsed.e}", not ${activeEvent.name}.` };
+                const targetEv = PT_EVENTS.find(ev => ev.id === parsed.e);
+                return {
+                    error: targetEv
+                        ? `This code is for "${targetEv.name}" — select it in Event Index (sidebar) to import.`
+                        : `This code is for "${parsed.e}", not ${activeEvent.name}.`
+                };
             }
 
             const nextQ = {};
@@ -2334,10 +2695,11 @@
         const activePosY = (backdrop && backdrop.posY != null)
             ? backdrop.posY
             : (activeEvent.summaryPosY != null ? activeEvent.summaryPosY : 0.68);
+        const brandIconSrc = activeEvent.appIcon180 || activeEvent.appIcon512 || "apple-touch-icon.png";
         const urls = new Set([
             activeBgSrc,
             activeEvent.eventEmblem || activeEvent.appIcon512,
-            "Images/MusicBoxVillage/app-icon-180.png"
+            brandIconSrc
         ]);
         craftedFurn.forEach(f => f.image && urls.add(f.image));
         craftedPets.forEach(p => p.image && urls.add(p.image));
@@ -2484,18 +2846,19 @@
         // 3. Data-Driven Frosted Stat Grid (3x2 with custom event buckets, or sleek 4-across fallback!)
         const kpiCols = hasTwoKpiRows ? 3 : 4;
         const kpiW = (innerW - kpiGap * (kpiCols - 1)) / kpiCols;
+        const currencyLabelUpper = `${(activeEvent.eventCurrencyShort || "CURRENCY").toUpperCase()} USED`;
         const statsGrid = hasTwoKpiRows
             ? [
                 { label: "CRAFTED TOTAL", val: totalCrafted.toLocaleString(), color: "#3EC99B" },
                 { label: "CRAFT TIME", val: fmtDuration(totalCompletedMins), color: "#F8F7FC" },
-                { label: "KEYS USED", val: keysUsed.toLocaleString(), color: "#F5C451" },
+                { label: currencyLabelUpper, val: keysUsed.toLocaleString(), color: "#F5C451" },
                 ...bucketDefs.map(b => ({ label: b.label, val: b.total.toLocaleString(), color: b.color })),
                 { label: "OTHER MATERIALS", val: otherMatsUsed.toLocaleString(), color: "#D6CEF0" }
             ]
             : [
                 { label: "CRAFTED TOTAL", val: totalCrafted.toLocaleString(), color: "#3EC99B" },
                 { label: "CRAFT TIME", val: fmtDuration(totalCompletedMins), color: "#F8F7FC" },
-                { label: "CURRENCY USED", val: keysUsed.toLocaleString(), color: "#F5C451" },
+                { label: currencyLabelUpper, val: keysUsed.toLocaleString(), color: "#F5C451" },
                 { label: "MATERIALS USED", val: otherMatsUsed.toLocaleString(), color: "#D6CEF0" }
             ];
 
@@ -2648,7 +3011,7 @@
         }
 
         // 5. Clean Branded Footer
-        const brandImg = imgMap.get("Images/MusicBoxVillage/app-icon-180.png");
+        const brandImg = imgMap.get(brandIconSrc);
         if (brandImg) {
             ctx.save();
             drawRoundRectPath(ctx, padX, footerY - 20, 42, 42, 11);
@@ -3263,10 +3626,12 @@
         let deferredPrompt = null;
 
         function showIosInstallModal() {
-            modalBody.innerHTML = `
+            const modalBodyEl = document.getElementById("modalBody");
+            const activeEvIcon = (getActiveEventConfig().appIcon180 || activeEvent.appIcon180 || "apple-touch-icon.png");
+            modalBodyEl.innerHTML = `
                 <div class="modal-head">
                     <div class="modal-title-row">
-                        <img src="${esc(activeEvent.appIcon180 || "Images/MusicBoxVillage/app-icon-180.png")}" alt="" style="width:46px; height:46px; border-radius:12px; border:1px solid rgba(245,196,81,0.42);">
+                        <img src="${esc(activeEvIcon)}" alt="" style="width:46px; height:46px; border-radius:12px; border:1px solid rgba(245,196,81,0.42);">
                         <div>
                             <h3 class="modal-name">Add to Home Screen</h3>
                             <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">Full-screen app experience on iOS</div>
@@ -3343,29 +3708,110 @@
         });
     })();
 
-    // Init active event metadata dynamically from event_registry.js
+    // Apply active/selected event metadata dynamically from event_registry.js
     const heroArtImg = document.getElementById("heroArtImg");
     const heroPatchLink = document.getElementById("heroPatchLink");
-    if (heroArtImg && activeEvent.heroImage) {
-        heroArtImg.src = activeEvent.heroImage;
-        heroArtImg.alt = `${activeEvent.name} Key Art`;
-        if (activeEvent.heroPosition) heroArtImg.style.objectPosition = activeEvent.heroPosition;
-    }
-    if (heroPatchLink && activeEvent.patchNotesUrl) {
-        heroPatchLink.href = activeEvent.patchNotesUrl;
-    }
-    document.getElementById("heroTitle").textContent = activeEvent.name;
     const drawerEventName = document.getElementById("drawerEventName");
-    if (drawerEventName) drawerEventName.textContent = activeEvent.name;
+    const drawerBrandIcon = document.getElementById("drawerBrandIcon");
     const statsEmblemMini = document.getElementById("statsEmblemMini");
-    if (statsEmblemMini) {
-        if (activeEvent.eventEmblem) statsEmblemMini.src = activeEvent.eventEmblem;
-        else statsEmblemMini.style.display = "none";
+    const sortCurrencyOption = document.getElementById("sortCurrencyOption");
+
+    function applyEventUI() {
+        document.title = `PlayTogether Companion — ${activeEvent.name}`;
+        if (heroArtImg && activeEvent.heroImage) {
+            heroArtImg.src = activeEvent.heroImage;
+            heroArtImg.alt = `${activeEvent.name} Key Art`;
+        }
+        if (heroPatchLink) {
+            if (activeEvent.patchNotesUrl) {
+                heroPatchLink.href = activeEvent.patchNotesUrl;
+                heroPatchLink.style.display = "inline-flex";
+            } else {
+                heroPatchLink.style.display = "none";
+            }
+        }
+        document.getElementById("heroTitle").textContent = activeEvent.name;
+        if (drawerEventName) drawerEventName.textContent = activeEvent.name;
+        if (drawerBrandIcon) {
+            drawerBrandIcon.src = activeEvent.appIcon180 || activeEvent.eventEmblem || "apple-touch-icon.png";
+        }
+        if (statsEmblemMini) {
+            if (activeEvent.eventEmblem) {
+                statsEmblemMini.src = activeEvent.eventEmblem;
+                statsEmblemMini.style.display = "";
+            } else {
+                statsEmblemMini.style.display = "none";
+            }
+        }
+        if (activeEvent.tagline) document.getElementById("heroSub").textContent = activeEvent.tagline;
+        document.getElementById("workshopFurnLabel").textContent = activeEvent.workshopTitle;
+        document.getElementById("workshopPetLabel").textContent = activeEvent.petWorkshopTitle;
+        if (sortCurrencyOption) {
+            sortCurrencyOption.textContent = `Sort: Most ${activeEvent.eventCurrencyShort || "Keys"}`;
+        }
+
+        const archived = typeof isArchivedEvent === "function" && isArchivedEvent(activeEvent);
+        if (archiveBanner) {
+            archiveBanner.style.display = archived ? "flex" : "none";
+            if (archived && archiveBannerText) {
+                archiveBannerText.textContent = `Viewing Archived Event · ${activeEvent.name}`;
+            }
+        }
+
+        renderLoreFilterPills();
+        renderDrawerEventIndex();
+        updateCountdown();
     }
-    if (activeEvent.tagline) document.getElementById("heroSub").textContent = activeEvent.tagline;
-    document.getElementById("workshopFurnLabel").textContent = activeEvent.workshopTitle;
-    document.getElementById("workshopPetLabel").textContent = activeEvent.petWorkshopTitle;
-    updateCountdown();
+
+    function switchEvent(nextEventId, silent = false) {
+        if (!PT_EVENTS.some(ev => ev.id === nextEventId)) return;
+        loadEventContext(nextEventId);
+
+        // Reset transient view filters while preserving each event's saved progress
+        state.category = "furniture";
+        state.search = "";
+        state.selectedOnly = false;
+        state.sort = "default";
+        state.loreFilter = "all";
+        hasCelebratedCompletion = false;
+        selectedSummaryBackdropId = null;
+
+        itemSearchInput.value = "";
+        if (calcToolbarControls) calcToolbarControls.classList.remove("search-open");
+        document.getElementById("selectedOnlyBtn").classList.remove("is-on");
+        document.getElementById("selectedOnlyBtn").setAttribute("aria-pressed", "false");
+        document.getElementById("sortSelect").value = "default";
+
+        workshopRail.querySelectorAll(".sub-pill-btn").forEach(b => {
+            const isFurn = b.dataset.cat === "furniture";
+            b.classList.toggle("active", isFurn);
+            b.setAttribute("aria-selected", String(isFurn));
+        });
+
+        try {
+            const url = new URL(window.location.href);
+            if (activeEvent.id === PT_ACTIVE_EVENT_ID) url.searchParams.delete("event");
+            else url.searchParams.set("event", activeEvent.id);
+            window.history.replaceState({}, "", url.pathname + url.search + url.hash);
+        } catch {}
+
+        applyEventUI();
+        syncAll();
+        requestAnimationFrame(() => {
+            syncPillsInitial();
+            const activeLoreBtn = loreRail.querySelector(".sub-pill-btn.active");
+            if (activeLoreBtn) lorePill.positionTo(activeLoreBtn, false);
+            updateScrollTopButton();
+            updateMobileScrollSheen();
+        });
+
+        if (!silent) {
+            const archived = typeof isArchivedEvent === "function" && isArchivedEvent(activeEvent);
+            showToast(archived ? `Viewing Archive: ${activeEvent.name}` : `Switched to ${activeEvent.name}`);
+        }
+    }
+
+    applyEventUI();
     setInterval(() => { updateCountdown(); renderDockAndBadge(); }, 60000);
     syncAll();
     updateScrollTopButton();

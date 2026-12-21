@@ -19,6 +19,7 @@ const PT_EVENTS = [
         heroPosition: "center 62%",
         heroCompactPosition: "center 56%",
         bgmId: "music_box_village",
+        appIcon180: "Images/MusicBoxVillage/app-icon-180.png",
         appIcon512: "Images/MusicBoxVillage/app-icon-512.png",
         eventEmblem: "Images/MusicBoxVillage/event-emblem.png",
         eventPeriod: "Dec 10 – Dec 27, 2026",
@@ -33,6 +34,11 @@ const PT_EVENTS = [
             { label: "CRITTERS USED", color: "#FF7B93", sourceKey: "critters" },
             { label: "RELICS USED", color: "#F4B46C", sourceKey: "excavation" }
         ],
+        collectionMeta: {
+            critter: { pill: "Toys (Net)", heading: "Music Box Toys (Net)", accent: "var(--accent-rose)" },
+            excavation: { pill: "Excavation", heading: "Excavation Relics & Chest", accent: "var(--accent-pet)" },
+            pet: { pill: "Mouse Pets", heading: "Mouse Pets (Hatched)", accent: "var(--accent-pet)", isPet: true }
+        },
         statusLabel: "Active Seasonal Event",
         // Official event end: December 27, 2026 at 23:59 UTC (Notice #8586)
         endUtcISO: "2026-12-27T23:59:59Z",
@@ -41,19 +47,37 @@ const PT_EVENTS = [
         petsVar: "musicBoxVillagePets",
         glossaryVar: "musicBoxVillageGlossary",
         eventCurrency: "Music Box Wind-Up Key",
+        eventCurrencyShort: "Keys",
         critters: [
-            "Ring-A-Ding Dice Cube",
-            "Smile Roadster",
+            "Sniffling Teddy Bear",
+            "Windup Dinosaur Toy",
             "Windup Santa Toy",
             "Santa Penguin Toy",
-            "Toucan Rattle"
+            "Smile Roadster",
+            "Block Airplane",
+            "Toucan Rattle",
+            "Oinky-Oinky Piggy Bank",
+            "Ride-On Toy Pony",
+            "Clown Roly-Poly",
+            "Pink Stuffed Octopus",
+            "Blue Stuffed Octopus",
+            "Rawrligator",
+            "Thunder Mecha Robot",
+            "Ring-A-Ding Dice Cube"
         ],
         excavation: [
-            "Rusty Gear",
-            "Red Ball of Yarn",
+            "Old Teddy Bear",
+            "Old Bunny Doll",
+            "Old Angel Statue",
+            "Old Rocking Horse",
+            "Old Snowman Doll",
             "Old Wind-Up Key",
             "Worn Fabric Scrap",
-            "Old Bunny Doll"
+            "Red Ball of Yarn",
+            "Rusty Gear",
+            "Toy Soldier",
+            "Carousel Horse",
+            "Old Music Box Chest"
         ],
         theme: {
             bgBase: "#0E0B14",
@@ -67,9 +91,9 @@ const PT_EVENTS = [
             accentTertiarySoft: "rgba(62, 201, 155, 0.16)",
             accentPet: "#F4B46C",
             accentPetSoft: "rgba(244, 180, 108, 0.16)",
-            glowPrimary: "rgba(230, 80, 100, 0.20)",
-            glowSecondary: "rgba(245, 196, 81, 0.16)",
-            glowTertiary: "rgba(62, 201, 155, 0.12)"
+            glowPrimary: "rgba(230, 80, 100, 0.17)",
+            glowSecondary: "rgba(245, 196, 81, 0.13)",
+            glowTertiary: "rgba(124, 58, 237, 0.13)"
         }
     }
 ];
@@ -89,6 +113,19 @@ function resolveGlobalBinding(varName) {
 }
 
 function getEventDataset(eventConfig) {
+    if (!eventConfig) return { items: [], pets: [], glossary: [] };
+    if (
+        typeof window !== "undefined" &&
+        window.PT_EVENT_DATASETS &&
+        window.PT_EVENT_DATASETS[eventConfig.id]
+    ) {
+        const reg = window.PT_EVENT_DATASETS[eventConfig.id];
+        return {
+            items: Array.isArray(reg.items) ? reg.items : [],
+            pets: Array.isArray(reg.pets) ? reg.pets : [],
+            glossary: Array.isArray(reg.glossary) ? reg.glossary : []
+        };
+    }
     return {
         items: resolveGlobalBinding(eventConfig.itemsVar),
         pets: resolveGlobalBinding(eventConfig.petsVar),
@@ -98,4 +135,13 @@ function getEventDataset(eventConfig) {
 
 function getEventById(eventId) {
     return PT_EVENTS.find(e => e.id === eventId) || PT_EVENTS[0];
+}
+
+function isArchivedEvent(eventConfig) {
+    if (!eventConfig) return false;
+    return eventConfig.id !== PT_ACTIVE_EVENT_ID || Boolean(eventConfig.archived);
+}
+
+function getActiveEventConfig() {
+    return getEventById(PT_ACTIVE_EVENT_ID);
 }

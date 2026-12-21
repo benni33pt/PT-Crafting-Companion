@@ -213,66 +213,289 @@ const musicBoxVillageGlossary = [
         "name": "Music Box Wind-Up Key",
         "source": "Event (Toy Exchange & Missions)",
         "lore": "Music Box Wind-Up Keys are the memories and souls of toys.",
+        "collection": "currency",
         "image": "Images/MusicBoxVillage/Music Box Wind-Up Key.png"
     },
     {
-        "name": "Ring-A-Ding Dice Cube",
+        "name": "Sniffling Teddy Bear",
         "source": "Music Box Village (Net)",
-        "lore": "*Rolls* I want a friend who's full of curiosity!",
-        "image": "Images/MusicBoxVillage/Ring-A-Ding Dice Cube.png"
+        "lore": "I want to be there for my friend when they're scared.",
+        "collection": "critter",
+        "image": "Images/MusicBoxVillage/Sniffling Teddy Bear.png"
     },
     {
-        "name": "Smile Roadster",
+        "name": "Windup Dinosaur Toy",
         "source": "Music Box Village (Net)",
-        "lore": "I want to zoom as fast as a real car!",
-        "image": "Images/MusicBoxVillage/Smile Roadster.png"
+        "lore": "I want to travel to places with a curious friend.",
+        "collection": "critter",
+        "image": "Images/MusicBoxVillage/Windup Dinosaur Toy.png"
     },
     {
         "name": "Windup Santa Toy",
         "source": "Music Box Village (Net)",
         "lore": "I want a friend who likes winter, so we can wrap presents together!",
+        "collection": "critter",
         "image": "Images/MusicBoxVillage/Windup Santa Toy.png"
     },
     {
         "name": "Santa Penguin Toy",
         "source": "Music Box Village (Net)",
         "lore": "I want to chill with something who likes it when it snows!",
+        "collection": "critter",
         "image": "Images/MusicBoxVillage/Santa Penguin Toy.png"
+    },
+    {
+        "name": "Smile Roadster",
+        "source": "Music Box Village (Net)",
+        "lore": "I want to zoom as fast as a real car!",
+        "collection": "critter",
+        "image": "Images/MusicBoxVillage/Smile Roadster.png"
+    },
+    {
+        "name": "Block Airplane",
+        "source": "Music Box Village (Net)",
+        "lore": "I want to soar through the skies. Would you like to fly with me?",
+        "collection": "critter",
+        "image": "Images/MusicBoxVillage/Block Airplane.png"
     },
     {
         "name": "Toucan Rattle",
         "source": "Music Box Village (Net)",
         "lore": "I want to play with a friend who likes music.",
+        "collection": "critter",
         "image": "Images/MusicBoxVillage/Toucan Rattle.png"
     },
     {
-        "name": "Rusty Gear",
-        "source": "Music Box Village (Excavation)",
-        "lore": "It's rusty, but it looks like it could be used again!",
-        "image": "Images/MusicBoxVillage/Rusty Gear.png"
+        "name": "Oinky-Oinky Piggy Bank",
+        "source": "Music Box Village (Net)",
+        "lore": "I want to meet a diligent kid who saves money.",
+        "collection": "critter",
+        "image": "Images/MusicBoxVillage/Oinky-Oinky Piggy Bank.png"
     },
     {
-        "name": "Red Ball of Yarn",
+        "name": "Ride-On Toy Pony",
+        "source": "Music Box Village (Net)",
+        "lore": "I want to gallop with a friend who likes running.",
+        "collection": "critter",
+        "image": "Images/MusicBoxVillage/Ride-On Toy Pony.png"
+    },
+    {
+        "name": "Clown Roly-Poly",
+        "source": "Music Box Village (Net)",
+        "lore": "I want a friend who's willing to get up if they fall.",
+        "collection": "critter",
+        "image": "Images/MusicBoxVillage/Clown Roly-Poly.png"
+    },
+    {
+        "name": "Pink Stuffed Octopus",
+        "source": "Music Box Village (Net)",
+        "lore": "I want a friend who's easy to laugh! I'll even dance for 'em!",
+        "collection": "critter",
+        "image": "Images/MusicBoxVillage/Pink Stuffed Octopus.png"
+    },
+    {
+        "name": "Blue Stuffed Octopus",
+        "source": "Music Box Village (Net)",
+        "lore": "I want a friend I can be comfortable with, even in silence.",
+        "collection": "critter",
+        "image": "Images/MusicBoxVillage/Blue Stuffed Octopus.png"
+    },
+    {
+        "name": "Rawrligator",
+        "source": "Music Box Village (Net)",
+        "lore": "I'm not scary. I'm a nice harmless alligator... :(",
+        "collection": "critter",
+        "image": "Images/MusicBoxVillage/Rawrligator.png"
+    },
+    {
+        "name": "Thunder Mecha Robot",
+        "source": "Music Box Village (Net)",
+        "lore": "Protecting the world is cool, so I want a friend with a heart of courage.",
+        "collection": "critter",
+        "image": "Images/MusicBoxVillage/Thunder Mecha Robot.png"
+    },
+    {
+        "name": "Ring-A-Ding Dice Cube",
+        "source": "Music Box Village (Net)",
+        "lore": "*Rolls* I want a friend who's full of curiosity!",
+        "collection": "critter",
+        "image": "Images/MusicBoxVillage/Ring-A-Ding Dice Cube.png"
+    },
+    {
+        "name": "Old Teddy Bear",
         "source": "Music Box Village (Excavation)",
-        "lore": "A ball of yarn once used at the repair workbench in Music Box Village.",
-        "image": "Images/MusicBoxVillage/Red Ball of Yarn.png"
+        "lore": "An old teddy bear cherished by the children of Music Box Village.",
+        "collection": "excavation",
+        "image": "Images/MusicBoxVillage/Old Teddy Bear.png"
+    },
+    {
+        "name": "Old Bunny Doll",
+        "source": "Music Box Village (Excavation)",
+        "lore": "An old bunny doll with adorable long ears.",
+        "collection": "excavation",
+        "image": "Images/MusicBoxVillage/Old Bunny Doll.png"
+    },
+    {
+        "name": "Old Angel Statue",
+        "source": "Music Box Village (Excavation)",
+        "lore": "An angel statue that once brought blessings to Music Box Village.",
+        "collection": "excavation",
+        "image": "Images/MusicBoxVillage/Old Angel Statue.png"
+    },
+    {
+        "name": "Old Rocking Horse",
+        "source": "Music Box Village (Excavation)",
+        "lore": "A rocking horse that once swayed to the melody of a music box.",
+        "collection": "excavation",
+        "image": "Images/MusicBoxVillage/Old Rocking Horse.png"
+    },
+    {
+        "name": "Old Snowman Doll",
+        "source": "Music Box Village (Excavation)",
+        "lore": "An old snowman doll that once eagerly awaited the winter festival.",
+        "collection": "excavation",
+        "image": "Images/MusicBoxVillage/Old Snowman Doll.png"
     },
     {
         "name": "Old Wind-Up Key",
         "source": "Music Box Village (Excavation)",
         "lore": "Could this wind-up key bring broken toys back to life?",
+        "collection": "excavation",
         "image": "Images/MusicBoxVillage/Old Wind-Up Key.png"
     },
     {
         "name": "Worn Fabric Scrap",
         "source": "Music Box Village (Excavation)",
         "lore": "It looks like it came from the clothes of an old toy.",
+        "collection": "excavation",
         "image": "Images/MusicBoxVillage/Worn Fabric Scrap.png"
     },
     {
-        "name": "Old Bunny Doll",
+        "name": "Red Ball of Yarn",
         "source": "Music Box Village (Excavation)",
-        "lore": "An old bunny doll with adorable long ears.",
-        "image": "Images/MusicBoxVillage/Old Bunny Doll.png"
+        "lore": "A ball of yarn once used at the repair workbench in Music Box Village.",
+        "collection": "excavation",
+        "image": "Images/MusicBoxVillage/Red Ball of Yarn.png"
+    },
+    {
+        "name": "Rusty Gear",
+        "source": "Music Box Village (Excavation)",
+        "lore": "It's rusty, but it looks like it could be used again!",
+        "collection": "excavation",
+        "image": "Images/MusicBoxVillage/Rusty Gear.png"
+    },
+    {
+        "name": "Toy Soldier",
+        "source": "Music Box Village (Excavation)",
+        "lore": "A toy soldier that once guarded the Christmas parade.",
+        "collection": "excavation",
+        "image": "Images/MusicBoxVillage/Toy Soldier.png"
+    },
+    {
+        "name": "Carousel Horse",
+        "source": "Music Box Village (Excavation)",
+        "lore": "A carousel horse that holds the dreams of Music Box Village.",
+        "collection": "excavation",
+        "image": "Images/MusicBoxVillage/Carousel Horse.png"
+    },
+    {
+        "name": "Old Music Box Chest",
+        "source": "Music Box Village (Excavation)",
+        "lore": "An old music box chest filled with memories of Christmas celebrations long ago.",
+        "collection": "excavation",
+        "image": "Images/MusicBoxVillage/Old Music Box Chest.png"
+    },
+    {
+        "name": "Toffee Mouse",
+        "source": "Mouse Egg (Hatch)",
+        "lore": "It's quiet and well-behaved, but very curious.",
+        "collection": "pet",
+        "image": "Images/MusicBoxVillage/Toffee Mouse.png"
+    },
+    {
+        "name": "Caramel Mouse",
+        "source": "Mouse Egg (Hatch)",
+        "lore": "It comes scurrying over whenever it smells a tasty snack.",
+        "collection": "pet",
+        "image": "Images/MusicBoxVillage/Caramel Mouse.png"
+    },
+    {
+        "name": "Mocha Mouse",
+        "source": "Mouse Egg (Hatch)",
+        "lore": "It enjoys napping in warm, cozy places.",
+        "collection": "pet",
+        "image": "Images/MusicBoxVillage/Mocha Mouse.png"
+    },
+    {
+        "name": "Latte Mouse",
+        "source": "Mouse Egg (Hatch)",
+        "lore": "It gets lonely easily, so it always stays close by.",
+        "collection": "pet",
+        "image": "Images/MusicBoxVillage/Latte Mouse.png"
+    },
+    {
+        "name": "Cheese Cookie Mouse",
+        "source": "Mouse Egg (Hatch)",
+        "lore": "It loves golden-brown cheese cookies more than anything!",
+        "collection": "pet",
+        "image": "Images/MusicBoxVillage/Cheese Cookie Mouse.png"
+    },
+    {
+        "name": "S'more Mouse",
+        "source": "Mouse Egg (Hatch)",
+        "lore": "For some reason, it smells sweet.",
+        "collection": "pet",
+        "image": "Images/MusicBoxVillage/S'more Mouse.png"
+    },
+    {
+        "name": "Sniffly Mouse",
+        "source": "Mouse Egg (Hatch)",
+        "lore": "Achoo! Did it catch a cold? It's sniffling away.",
+        "collection": "pet",
+        "image": "Images/MusicBoxVillage/Sniffly Mouse.png"
+    },
+    {
+        "name": "Snow Mouse",
+        "source": "Mouse Egg (Hatch)",
+        "lore": "No one can find it when it hides in the pure white snow.",
+        "collection": "pet",
+        "image": "Images/MusicBoxVillage/Snow Mouse.png"
+    },
+    {
+        "name": "Clown Mouse",
+        "source": "Mouse Egg (Hatch)",
+        "lore": "It makes everyone laugh with its adorable antics.",
+        "collection": "pet",
+        "image": "Images/MusicBoxVillage/Clown Mouse.png"
+    },
+    {
+        "name": "Toy Soldier Mouse",
+        "source": "Mouse Egg (Hatch)",
+        "lore": "It may be small, but it carries itself like a proud soldier!",
+        "collection": "pet",
+        "image": "Images/MusicBoxVillage/Toy Soldier Mouse.png"
+    },
+    {
+        "name": "Baby Angel Mouse",
+        "source": "Mouse Egg (Hatch)",
+        "lore": "Sweet as an angel, but sometimes plays adorable little pranks.",
+        "collection": "pet",
+        "image": "Images/MusicBoxVillage/Baby Angel Mouse.png"
+    },
+    {
+        "name": "Santa Mouse",
+        "source": "Mouse Egg (Hatch)",
+        "lore": "Always busy preparing presents for its friends.",
+        "collection": "pet",
+        "image": "Images/MusicBoxVillage/Santa Mouse.png"
     }
 ];
+
+if (typeof window !== "undefined") {
+    window.PT_EVENT_DATASETS = window.PT_EVENT_DATASETS || {};
+    window.PT_EVENT_DATASETS["music_box_village"] = {
+        items: musicBoxVillageItems,
+        pets: musicBoxVillagePets,
+        glossary: musicBoxVillageGlossary
+    };
+}
