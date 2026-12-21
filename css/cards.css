@@ -14,8 +14,20 @@
     text-decoration: none;
 }
 
+.cards-page .top-safe-cap {
+    transform: translateZ(0);
+    -webkit-transform: translateZ(0);
+}
+
 .cards-page .nav-shell {
-    background: linear-gradient(180deg, #0A0812 0%, #0A0812 58%, rgba(10, 8, 18, 0.9) 82%, rgba(10, 8, 18, 0) 100%);
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 120;
+    transform: translateZ(0);
+    -webkit-transform: translateZ(0);
+    background: linear-gradient(180deg, #0A0812 0%, #0A0812 68%, rgba(10, 8, 18, 0.92) 88%, rgba(10, 8, 18, 0) 100%);
 }
 
 .cards-nav-center {
@@ -45,6 +57,7 @@
 }
 
 .cards-workspace {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 74px);
     padding-bottom: calc(64px + env(safe-area-inset-bottom));
 }
 
