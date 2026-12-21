@@ -1,0 +1,401 @@
+/* =====================================================================
+   PLAYTOGETHER COMPANION — CARD ARCHIVE MUSEUM ENGINE
+   - Preserves seasonal Card Collections (Winter Romance + BT21)
+   - Official Atlas_CardCollect gold card border, 1-5★ stars & album emblems
+   - 3D Spin-In & Interactive Tilt Lightbox Showcase
+   - Official HAEGIN Drop Rates Modal
+   - Full 22-Language Support via window.PT_I18N
+   ===================================================================== */
+
+(function () {
+    const collections = Array.isArray(window.PT_CARD_COLLECTIONS) ? window.PT_CARD_COLLECTIONS : [];
+    const cardUI = window.PT_CARD_UI || { goldFrame: "", goldIcon: "", stars: {} };
+    if (!collections.length) return;
+
+    let activeColIdx = 0;
+    let searchQuery = "";
+    let currentLightboxCardIdx = null;
+
+    function getActiveCol() {
+        return collections[activeColIdx] || collections[0];
+    }
+
+    function getAllCards(col = getActiveCol()) {
+        return col.albums.flatMap(a => a.cards);
+    }
+
+    function esc(str) {
+        return String(str == null ? "" : str)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
+
+    function t(uiKey, fallback) {
+        return window.PT_I18N ? window.PT_I18N.t(uiKey, fallback) : (fallback != null ? fallback : uiKey);
+    }
+
+    function getCardTitle(card) {
+        return (window.PT_I18N && card.stringKey) ? window.PT_I18N.str(card.stringKey, card.name) : card.name;
+    }
+
+    function getAlbumTitle(album) {
+        return (window.PT_I18N && album.stringKey) ? window.PT_I18N.str(album.stringKey, album.name) : album.name;
+    }
+
+    function getCollectionTitle(col = getActiveCol()) {
+        return (window.PT_I18N && col.titleStringKey) ? window.PT_I18N.str(col.titleStringKey, col.title) : col.title;
+    }
+
+    // -----------------------------------------------------------------
+    // Toast Notification
+    // -----------------------------------------------------------------
+    const toastWrap = document.getElementById("toastWrap");
+    const toastMsg = document.getElementById("toastMessage");
+    const toastUndoBtn = document.getElementById("toastUndoBtn");
+    let toastTimer = null;
+    let pendingToastAction = null;
+
+    function showToast(message, actionFn, actionLabel = "Undo") {
+        if (toastTimer) clearTimeout(toastTimer);
+        pendingToastAction = actionFn || null;
+        toastMsg.textContent = message;
+        toastUndoBtn.textContent = actionLabel || "Undo";
+        toastUndoBtn.style.display = actionFn ? "inline-flex" : "none";
+        toastWrap.classList.add("visible");
+        toastTimer = setTimeout(() => {
+            toastWrap.classList.remove("visible");
+            pendingToastAction = null;
+        }, 5200);
+    }
+
+    toastUndoBtn.addEventListener("click", () => {
+        if (typeof pendingToastAction === "function") {
+            const fn = pendingToastAction;
+            pendingToastAction = null;
+            if (toastTimer) clearTimeout(toastTimer);
+            toastWrap.classList.remove("visible");
+            fn();
+        }
+    });
+
+    // -----------------------------------------------------------------
+    // Render Season Switcher & Albums Gallery
+    // -----------------------------------------------------------------
+    function renderSeasonSwitcher() {
+        const row = document.getElementById("seasonSwitcherRow");
+        row.innerHTML = collections.map((col, idx) => {
+            const active = idx === activeColIdx;
+            const firstEmblem = col.albums[0] ? col.albums[0].emblem : "";
+            return `
+                <button type="button" class="season-pill-btn ${active ? "active" : ""}" data-season-idx="${idx}" role="tab" aria-selected="${active}">
+                    ${firstEmblem ? `<img src="${esc(firstEmblem)}" alt="" class="season-pill-emblem">` : ""}
+                    <span>${esc(getCollectionTitle(col))}</span>
+                    <span class="season-pill-tag">${esc(col.badge || `${col.totalCards}`)}</span>
+                </button>
+            `;
+        }).join("");
+    }
+
+    function renderGallery() {
+        const col = getActiveCol();
+        document.getElementById("cardSeasonTitle").textContent = getCollectionTitle(col);
+        document.getElementById("cardSeasonPeriod").textContent = col.period;
+        renderSeasonSwitcher();
+
+        const q = searchQuery.trim().toLowerCase();
+        let shownCount = 0;
+
+        const html = col.albums.map(album => {
+            const albumTitle = getAlbumTitle(album);
+            const albumMatchesSearch = q && (album.name.toLowerCase().includes(q) || albumTitle.toLowerCase().includes(q));
+
+            const visibleCards = album.cards.filter(card => {
+                if (q && !albumMatchesSearch) {
+                    const loc = getCardTitle(card).toLowerCase();
+                    if (!card.name.toLowerCase().includes(q) && !loc.includes(q)) return false;
+                }
+                return true;
+            });
+
+            if (!visibleCards.length) return "";
+            shownCount += visibleCards.length;
+
+            return `
+                <section class="album-card ${album.secret ? "is-secret" : ""}">
+                    <div class="album-header">
+                        <div class="album-title-wrap">
+                            ${album.emblem ? `<img src="${esc(album.emblem)}" alt="" class="album-emblem-img" loading="lazy">` : ""}
+                            <div>
+                                <div style="display:flex; align-items:center; gap:7px; margin-bottom:2px;">
+                                    <span class="album-num-badge tabular">${album.secret ? "SECRET · R2" : `ALBUM #${album.index}`}</span>
+                                </div>
+                                <h2 class="album-title">${esc(albumTitle)}</h2>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="album-grid">
+                        ${visibleCards.map(card => {
+                            const title = getCardTitle(card);
+                            const isGold = Boolean(card.gold);
+                            const starSrc = card.stars && cardUI.stars[card.stars] ? cardUI.stars[card.stars] : "";
+                            return `
+                                <button type="button" class="museum-card ${isGold ? "is-gold" : ""}" data-inspect-card="${card.idx}" title="${esc(title)}">
+                                    <div class="museum-card-stage">
+                                        <img src="${esc(card.image)}" alt="${esc(title)}" class="museum-card-art" loading="lazy" decoding="async">
+                                        ${isGold && cardUI.goldFrame ? `<img src="${esc(cardUI.goldFrame)}" alt="" class="museum-gold-frame" aria-hidden="true">` : ""}
+                                        ${starSrc ? `<img src="${esc(starSrc)}" alt="${card.stars} stars" class="museum-card-stars">` : ""}
+                                    </div>
+                                    <div class="museum-card-caption">${esc(title)}</div>
+                                </button>
+                            `;
+                        }).join("")}
+                    </div>
+                </section>
+            `;
+        }).join("");
+
+        document.getElementById("archiveCountPill").textContent = `${shownCount} ${shownCount === 1 ? "Card" : "Cards"}`;
+        document.getElementById("albumsContainer").innerHTML = html || `<div class="section-card" style="text-align:center; color:var(--text-muted);">No cards match your search.</div>`;
+    }
+
+    // -----------------------------------------------------------------
+    // 3D Spin-In Card Showcase Lightbox
+    // -----------------------------------------------------------------
+    const scrim = document.getElementById("overlayScrim");
+    const drawer = document.getElementById("sideDrawer");
+    const lightbox = document.getElementById("cardLightbox");
+    const lightboxBody = document.getElementById("cardLightboxBody");
+
+    function closeOverlays() {
+        scrim.classList.remove("open");
+        drawer.classList.remove("open");
+        lightbox.classList.remove("open");
+        currentLightboxCardIdx = null;
+    }
+
+    function openCardLightbox(cardIdx, animateSpin = true) {
+        const col = getActiveCol();
+        const cards = getAllCards(col);
+        const card = cards[cardIdx];
+        if (!card) return;
+        currentLightboxCardIdx = cardIdx;
+        const album = col.albums[card.albumIndex - 1];
+        const title = getCardTitle(card);
+        const albumTitle = getAlbumTitle(album);
+        const isGold = Boolean(card.gold);
+        const starSrc = card.stars && cardUI.stars[card.stars] ? cardUI.stars[card.stars] : "";
+
+        lightboxBody.innerHTML = `
+            <button type="button" class="glass-icon-btn modal-close-corner" id="lightboxCloseBtn" aria-label="Close viewer">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+
+            <div class="lightbox-stage-wrap">
+                <div class="lightbox-card-3d ${isGold ? "is-gold" : ""} ${animateSpin ? "is-spinning-in" : ""}" id="lightboxCard3d">
+                    <div class="lightbox-face lightbox-face-front">
+                        <img src="${esc(card.image)}" alt="${esc(title)}" class="lightbox-art">
+                        ${isGold && cardUI.goldFrame ? `<img src="${esc(cardUI.goldFrame)}" alt="" class="lightbox-gold-frame" aria-hidden="true">` : ""}
+                        ${starSrc ? `<img src="${esc(starSrc)}" alt="${card.stars} stars" class="lightbox-stars">` : ""}
+                        <div class="lightbox-glare" id="lightboxGlare"></div>
+                    </div>
+                    <div class="lightbox-face lightbox-face-back">
+                        ${cardUI.goldIcon ? `<img src="${esc(cardUI.goldIcon)}" alt="">` : ""}
+                        <span>Play Together</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lightbox-meta">
+                <div class="lightbox-album-row">
+                    ${album.emblem ? `<img src="${esc(album.emblem)}" alt="">` : ""}
+                    <span>${album.secret ? "Secret R2" : `Album #${album.index}`} · ${esc(albumTitle)}</span>
+                </div>
+                <h2 class="lightbox-title">${esc(title)}</h2>
+                <div class="lightbox-sub tabular">${esc(getCollectionTitle(col))} · Card ${card.idx + 1} of ${col.totalCards}${album.secret ? " · Secret Album (R2)" : ""}</div>
+                ${(card.dropRateR1 || card.dropRateR2) ? `
+                    <div class="lightbox-rate-line tabular">
+                        Regular Card Pack: ${[card.dropRateR1 ? `R1 <strong>${esc(card.dropRateR1)}</strong>` : "", card.dropRateR2 ? `R2 <strong>${esc(card.dropRateR2)}</strong>` : ""].filter(Boolean).join(" · ")}
+                    </div>
+                ` : ""}
+            </div>
+
+            <div class="lightbox-controls">
+                <button type="button" class="action-chip" id="lbPrevBtn" aria-label="Previous card">← Prev</button>
+                <a class="action-chip primary" href="${esc(card.image)}" download="${esc(title.replace(/[^a-zA-Z0-9 _-]/g, ''))}.png" style="text-decoration:none;">Save Art</a>
+                <button type="button" class="action-chip" id="lbNextBtn" aria-label="Next card">Next →</button>
+            </div>
+        `;
+
+        scrim.classList.add("open");
+        lightbox.classList.add("open");
+
+        const card3d = document.getElementById("lightboxCard3d");
+        const glare = document.getElementById("lightboxGlare");
+
+        // Clear entrance class once finished so interactive 3D tilt works cleanly
+        card3d.addEventListener("animationend", () => {
+            card3d.classList.remove("is-spinning-in", "is-manual-spin");
+        });
+
+        // Interactive mouse 3D tilt + holographic glare
+        card3d.addEventListener("pointermove", e => {
+            if (e.pointerType !== "mouse") return;
+            if (card3d.classList.contains("is-spinning-in") || card3d.classList.contains("is-manual-spin")) return;
+            const rect = card3d.getBoundingClientRect();
+            const px = (e.clientX - rect.left) / rect.width;
+            const py = (e.clientY - rect.top) / rect.height;
+            const rotY = (px - 0.5) * 24;
+            const rotX = (0.5 - py) * 20;
+            card3d.style.transform = `rotateY(${rotY.toFixed(1)}deg) rotateX(${rotX.toFixed(1)}deg) scale(1.03)`;
+            if (glare) {
+                glare.style.setProperty("--mx", `${(px * 100).toFixed(1)}%`);
+                glare.style.setProperty("--my", `${(py * 100).toFixed(1)}%`);
+            }
+        });
+
+        card3d.addEventListener("pointerleave", () => {
+            card3d.style.transform = "";
+        });
+
+        // Tap card itself for a gentle 360° flip Easter egg
+        const triggerSpin = () => {
+            card3d.style.transform = "";
+            card3d.classList.remove("is-spinning-in", "is-manual-spin");
+            void card3d.offsetWidth;
+            card3d.classList.add("is-manual-spin");
+        };
+        card3d.addEventListener("click", triggerSpin);
+        document.getElementById("lightboxCloseBtn").addEventListener("click", closeOverlays);
+        document.getElementById("lbPrevBtn").addEventListener("click", () => {
+            openCardLightbox((cardIdx - 1 + cards.length) % cards.length, true);
+        });
+        document.getElementById("lbNextBtn").addEventListener("click", () => {
+            openCardLightbox((cardIdx + 1) % cards.length, true);
+        });
+    }
+
+    // -----------------------------------------------------------------
+    // Events & Wiring
+    // -----------------------------------------------------------------
+    document.getElementById("seasonSwitcherRow").addEventListener("click", e => {
+        const btn = e.target.closest("[data-season-idx]");
+        if (!btn) return;
+        const idx = Number(btn.dataset.seasonIdx);
+        if (idx === activeColIdx) return;
+        activeColIdx = idx;
+        renderGallery();
+    });
+
+    document.getElementById("cardSearchInput").addEventListener("input", e => {
+        searchQuery = e.target.value || "";
+        renderGallery();
+    });
+
+    document.getElementById("albumsContainer").addEventListener("click", e => {
+        const cardBtn = e.target.closest("[data-inspect-card]");
+        if (!cardBtn) return;
+        openCardLightbox(Number(cardBtn.dataset.inspectCard), true);
+    });
+
+    // Lightbox backdrop click closes
+    lightbox.addEventListener("click", e => {
+        if (e.target === lightbox) closeOverlays();
+    });
+
+    // Keyboard nav inside lightbox
+    document.addEventListener("keydown", e => {
+        if (e.key === "Escape") closeOverlays();
+        if (currentLightboxCardIdx !== null) {
+            const total = getAllCards().length;
+            if (e.key === "ArrowLeft") openCardLightbox((currentLightboxCardIdx - 1 + total) % total, true);
+            if (e.key === "ArrowRight") openCardLightbox((currentLightboxCardIdx + 1) % total, true);
+        }
+    });
+
+    // Sidebar & Language Picker
+    document.getElementById("drawerOpenBtn").addEventListener("click", () => {
+        scrim.classList.add("open");
+        drawer.classList.add("open");
+    });
+    document.getElementById("drawerCloseBtn").addEventListener("click", closeOverlays);
+    scrim.addEventListener("click", closeOverlays);
+
+    const scrollTopBtn = document.getElementById("scrollTopBtn");
+    window.addEventListener("scroll", () => {
+        scrollTopBtn.classList.toggle("visible", window.scrollY > 360);
+    }, { passive: true });
+    scrollTopBtn.addEventListener("click", () => window.scrollTo({ top: 0, behavior: "smooth" }));
+
+    const drawerLangAccordion = document.getElementById("drawerLangAccordion");
+    const drawerLangToggle = document.getElementById("drawerLangToggle");
+    const drawerLangBadge = document.getElementById("drawerLangBadge");
+    const drawerLangList = document.getElementById("drawerLangList");
+
+    function renderDrawerLangPicker() {
+        if (!window.PT_I18N || !drawerLangList) return;
+        const activeCode = window.PT_I18N.getLang();
+        if (drawerLangBadge) drawerLangBadge.textContent = window.PT_I18N.getMeta().badge;
+        drawerLangList.innerHTML = window.PT_I18N.LANGUAGES.map(lang => `
+            <button type="button" class="drawer-lang-btn ${lang.code === activeCode ? "is-selected" : ""}" data-select-lang="${esc(lang.code)}" title="${esc(lang.english)}">
+                <span class="drawer-lang-name">${esc(lang.native)}</span>
+                <span class="drawer-lang-code">${esc(lang.badge)}</span>
+            </button>
+        `).join("");
+    }
+
+    function applyStaticI18n() {
+        if (!window.PT_I18N) return;
+        document.querySelectorAll("[data-i18n]").forEach(el => {
+            const key = el.getAttribute("data-i18n");
+            if (key) el.textContent = t(key, el.textContent);
+        });
+    }
+
+    async function switchLanguage(code, silent = false) {
+        if (!window.PT_I18N) return;
+        const meta = await window.PT_I18N.setLang(code, true);
+        applyStaticI18n();
+        renderDrawerLangPicker();
+        renderGallery();
+        if (!silent) showToast(t("toast.langAuto", "Language set to {lang}").replace("{lang}", meta.native));
+    }
+
+    drawerLangToggle.addEventListener("click", () => {
+        const open = drawerLangAccordion.classList.toggle("is-open");
+        drawerLangToggle.setAttribute("aria-expanded", String(open));
+    });
+    drawerLangList.addEventListener("click", e => {
+        const btn = e.target.closest("[data-select-lang]");
+        if (!btn) return;
+        closeOverlays();
+        switchLanguage(btn.dataset.selectLang);
+    });
+
+    // Boot
+    renderGallery();
+
+    (async function initLang() {
+        if (!window.PT_I18N) return;
+        renderDrawerLangPicker();
+        const saved = window.PT_I18N.getSavedLang();
+        if (saved) {
+            if (saved !== "en") await switchLanguage(saved, true);
+            return;
+        }
+        const detected = window.PT_I18N.detectBrowserLang();
+        if (detected && detected !== "en") {
+            const meta = await window.PT_I18N.setLang(detected, true);
+            applyStaticI18n();
+            renderDrawerLangPicker();
+            renderGallery();
+            showToast(
+                t("toast.langAuto", "Language set to {lang}").replace("{lang}", meta.native),
+                () => switchLanguage("en"),
+                t("toast.switchEnglish", "English")
+            );
+        }
+    })();
+})();

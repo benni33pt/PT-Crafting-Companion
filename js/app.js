@@ -212,6 +212,33 @@
             .replace(/'/g, "&#39;");
     }
 
+    function t(uiKey, fallback) {
+        return window.PT_I18N ? window.PT_I18N.t(uiKey, fallback) : (fallback != null ? fallback : uiKey);
+    }
+
+    function getItemName(item) {
+        if (!item) return "";
+        return (window.PT_I18N && item.stringKey) ? window.PT_I18N.str(item.stringKey, item.name) : item.name;
+    }
+
+    function getItemLore(item) {
+        if (!item) return "";
+        return (window.PT_I18N && item.stringKey) ? window.PT_I18N.lore(item.stringKey, item.lore) : (item.lore || "");
+    }
+
+    function getMatName(canonicalName) {
+        const g = glossaryMap.get(canonicalName);
+        if (g && g.stringKey && window.PT_I18N) {
+            return window.PT_I18N.str(g.stringKey, canonicalName);
+        }
+        return canonicalName;
+    }
+
+    function getMatLore(entry) {
+        if (!entry) return "";
+        return (window.PT_I18N && entry.stringKey) ? window.PT_I18N.lore(entry.stringKey, entry.lore) : (entry.lore || "");
+    }
+
     function fmtDuration(mins) {
         const total = Math.max(0, Math.round(mins || 0));
         const d = Math.floor(total / 1440);
@@ -258,10 +285,11 @@
     const toastMsg = document.getElementById("toastMessage");
     const toastUndoBtn = document.getElementById("toastUndoBtn");
 
-    function showToast(message, undoFn) {
+    function showToast(message, undoFn, actionLabel = "Undo") {
         if (toastTimer) clearTimeout(toastTimer);
         pendingUndoAction = undoFn || null;
         toastMsg.textContent = message;
+        toastUndoBtn.textContent = actionLabel || "Undo";
         toastUndoBtn.style.display = undoFn ? "inline-flex" : "none";
         toastWrap.classList.add("visible");
         toastTimer = setTimeout(() => {
@@ -668,7 +696,7 @@
             const meta = glossaryMap.get(currName);
             currEl.classList.toggle("is-ready", remCurr === 0);
             currEl.innerHTML = `${meta && meta.image ? `<img src="${esc(meta.image)}" alt="">` : ""}<span>${remCurr === 0 ? "✓ 0" : remCurr.toLocaleString()}</span>`;
-            currEl.title = `${currName}: ${remCurr.toLocaleString()} remaining (Need ${totalCurr.toLocaleString()}, Have ${ownedCurr.toLocaleString()})`;
+            currEl.title = `${getMatName(currName)}: ${remCurr.toLocaleString()} remaining (Need ${totalCurr.toLocaleString()}, Have ${ownedCurr.toLocaleString()})`;
             currEl.style.display = "inline-flex";
         } else {
             currEl.style.display = "none";
@@ -721,7 +749,7 @@
                                     <div class="dock-mat-left">
                                         ${m.meta && m.meta.image ? `<img src="${esc(m.meta.image)}" alt="" loading="lazy">` : ""}
                                         <div style="min-width:0;">
-                                            <div class="dock-mat-name" title="${esc(m.name)}">${esc(m.name)}</div>
+                                            <div class="dock-mat-name" title="${esc(getMatName(m.name))}">${esc(getMatName(m.name))}</div>
                                             <div class="dock-mat-sub tabular" style="color:${m.owned > 0 ? "var(--text-muted)" : m.cat.color};">
                                                 ${m.owned > 0 ? `Have ${m.owned.toLocaleString()} / ${m.totalNeeded.toLocaleString()}` : esc(m.cat.badge)}
                                             </div>
@@ -760,7 +788,8 @@
         if (isCrossSearch) {
             list = list.filter(it =>
                 it.name.toLowerCase().includes(qText) ||
-                Object.keys(it.mats || {}).some(m => m.toLowerCase().includes(qText))
+                getItemName(it).toLowerCase().includes(qText) ||
+                Object.keys(it.mats || {}).some(m => m.toLowerCase().includes(qText) || getMatName(m).toLowerCase().includes(qText))
             );
         }
         if (state.selectedOnly) {
@@ -806,14 +835,15 @@
 
                     <div class="craft-body">
                         ${isCrossSearch ? `<span class="craft-workshop-tag">${esc(wsName)}</span>` : ""}
-                        <h3 class="craft-name" data-inspect-item="${esc(item.id)}">${esc(item.name)}</h3>
+                        <h3 class="craft-name" data-inspect-item="${esc(item.id)}">${esc(getItemName(item))}</h3>
                         <div class="mat-preview-row">
                             ${otherMats.map(([mName, mAmt]) => {
                                 const g = glossaryMap.get(mName);
+                                const mLabel = getMatName(mName);
                                 return `
-                                    <span class="mat-mini-chip tabular" data-open-material="${esc(mName)}" title="Tap to track owned ${esc(mName)}">
+                                    <span class="mat-mini-chip tabular" data-open-material="${esc(mName)}" title="Tap to track owned ${esc(mLabel)}">
                                         ${g && g.image ? `<img src="${esc(g.image)}" alt="" loading="lazy" decoding="async">` : ""}
-                                        <span>${esc(mName)}</span>
+                                        <span>${esc(mLabel)}</span>
                                         <strong style="color:var(--text-primary);">×${mAmt}</strong>
                                     </span>
                                 `;
@@ -929,7 +959,7 @@
                                             <img src="${esc(item.image)}" alt="${esc(item.name)}" loading="lazy" decoding="async">
                                         </span>
                                         <div>
-                                            <div class="checklist-name">${esc(item.name)}</div>
+                                            <div class="checklist-name">${esc(getItemName(item))}</div>
                                             <div class="checklist-sub tabular" data-row-sub="${esc(item.id)}">
                                                 ${goal > 1 ? `${done} of ${goal} crafted · ` : (complete ? "Crafted · " : "")}${esc(fmtDuration(item.timeMinutes))}${complete && goal > 1 ? " · Tap ✓ to step back" : ""}
                                             </div>
@@ -1154,10 +1184,10 @@
             <div class="section-card" style="margin-bottom:0;">
                 <h3 class="section-title" style="margin-bottom:10px;">Materials Needed</h3>
                 ${bottlenecks.length ? bottlenecks.map(m => `
-                    <div class="stat-list-row is-clickable" data-open-material="${esc(m.name)}" role="button" tabindex="0" title="Tap to update owned ${esc(m.name)}">
+                    <div class="stat-list-row is-clickable" data-open-material="${esc(m.name)}" role="button" tabindex="0" title="Tap to update owned ${esc(getMatName(m.name))}">
                         <span class="stat-list-left">
                             ${m.image ? `<img src="${esc(m.image)}" alt="" loading="lazy">` : ""}
-                            <span>${esc(m.name)}</span>
+                            <span>${esc(getMatName(m.name))}</span>
                         </span>
                         <span class="stat-list-val tabular" style="color:var(--accent-gold);">${m.remaining.toLocaleString()}</span>
                     </div>
@@ -1335,7 +1365,7 @@
                                 ${entry.image ? `<div class="lore-pedestal ${pedestalPet ? "is-pet" : ""}"><img src="${esc(entry.image)}" alt="${esc(entry.name)}" loading="lazy" decoding="async"></div>` : ""}
                                 <div style="min-width:0; flex:1;">
                                     <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                                        <div style="font-family:var(--font-display); font-weight:600; font-size:0.98rem;">${esc(entry.name)}</div>
+                                        <div style="font-family:var(--font-display); font-weight:600; font-size:0.98rem;">${esc(sec.isCraft ? getItemName(entry) : getMatName(entry.name))}</div>
                                         ${owned > 0
                                             ? `<span class="meta-tag tabular" style="color:var(--accent-mint); background:var(--accent-mint-soft);">Own ${owned.toLocaleString()}</span>`
                                             : (sec.showCraftTag && isCraftingMat ? `<span class="lore-mat-chip">Craft Mat</span>` : "")
@@ -1343,7 +1373,7 @@
                                     </div>
                                     ${entry.source ? `<span class="lore-source">${esc(entry.source)}</span>` : ""}
                                     ${entry.timeMinutes ? `<span class="lore-source tabular">${esc(fmtDuration(entry.timeMinutes))}</span>` : ""}
-                                    ${entry.lore ? `<p class="lore-text">${esc(entry.lore)}</p>` : ""}
+                                    ${entry.lore ? `<p class="lore-text">${esc(sec.isCraft ? getItemLore(entry) : getMatLore(entry))}</p>` : ""}
                                 </div>
                             </article>
                         `;
@@ -1385,10 +1415,10 @@
                 <div class="modal-sprite-pedestal ${item.type === "pet" ? "is-pet" : ""}">
                     <img src="${esc(item.image)}" alt="${esc(item.name)}">
                 </div>
-                <h2 class="modal-hero-title">${esc(item.name)}</h2>
+                <h2 class="modal-hero-title">${esc(getItemName(item))}</h2>
                 <span class="meta-tag tabular">${esc(fmtDuration(item.timeMinutes))} craft time</span>
             </div>
-            ${item.lore ? `<p class="modal-lore-quote">"${esc(item.lore)}"</p>` : ""}
+            ${item.lore ? `<p class="modal-lore-quote">"${esc(getItemLore(item))}"</p>` : ""}
             <div class="drawer-label" style="margin-bottom:8px;">Required Materials (Tap any to track owned stock)</div>
             <div style="display:grid; gap:7px;">
                 ${Object.entries(item.mats || {}).map(([mName, amt]) => {
@@ -1400,7 +1430,7 @@
                             <div class="dock-mat-left">
                                 ${g && g.image ? `<img src="${esc(g.image)}" alt="">` : ""}
                                 <div style="min-width:0;">
-                                    <div class="dock-mat-name">${esc(mName)}</div>
+                                    <div class="dock-mat-name">${esc(getMatName(mName))}</div>
                                     <div class="dock-mat-sub" style="color:${cat.color};">${owned > 0 ? `Owned: ${owned.toLocaleString()} · ` : ""}${esc(cat.group)}</div>
                                 </div>
                             </div>
@@ -1445,10 +1475,10 @@
                 <div class="modal-sprite-pedestal ${isPet ? "is-pet" : ""}">
                     ${entry.image ? `<img src="${esc(entry.image)}" alt="${esc(entry.name)}">` : ""}
                 </div>
-                <h2 class="modal-hero-title">${esc(entry.name)}</h2>
+                <h2 class="modal-hero-title">${esc(getMatName(entry.name))}</h2>
                 ${entry.source ? `<span class="lore-source" style="margin:0;">${esc(entry.source)}</span>` : ""}
             </div>
-            ${entry.lore ? `<p class="modal-lore-quote">"${esc(entry.lore)}"</p>` : ""}
+            ${entry.lore ? `<p class="modal-lore-quote">"${esc(getMatLore(entry))}"</p>` : ""}
             <div class="lore-collection-note">${esc(noteText)}</div>
         `;
         document.getElementById("modalCloseBtn").addEventListener("click", closeOverlays);
@@ -1477,10 +1507,10 @@
                 <div class="modal-sprite-pedestal">
                     ${entry.image ? `<img src="${esc(entry.image)}" alt="${esc(entry.name)}">` : ""}
                 </div>
-                <h2 class="modal-hero-title">${esc(entry.name)}</h2>
+                <h2 class="modal-hero-title">${esc(getMatName(entry.name))}</h2>
                 ${entry.source ? `<span class="lore-source" style="margin:0;">${esc(entry.source)}</span>` : ""}
             </div>
-            ${entry.lore ? `<p class="modal-lore-quote">"${esc(entry.lore)}"</p>` : ""}
+            ${entry.lore ? `<p class="modal-lore-quote">"${esc(getMatLore(entry))}"</p>` : ""}
 
             <div class="modal-control-box">
                 <div style="font-size:0.86rem; font-weight:700;">Owned in Bag</div>
@@ -2262,6 +2292,100 @@
             }
         });
     }
+
+    /* =================================================================
+       OFFICIAL 22-LANGUAGE PICKER (Sidebar Accordion + Auto-Detect)
+       ================================================================= */
+    const drawerLangAccordion = document.getElementById("drawerLangAccordion");
+    const drawerLangToggle = document.getElementById("drawerLangToggle");
+    const drawerLangBadge = document.getElementById("drawerLangBadge");
+    const drawerLangList = document.getElementById("drawerLangList");
+
+    function renderDrawerLangPicker() {
+        if (!window.PT_I18N || !drawerLangList) return;
+        const activeCode = window.PT_I18N.getLang();
+        const activeMeta = window.PT_I18N.getMeta();
+        if (drawerLangBadge) drawerLangBadge.textContent = activeMeta.badge;
+
+        drawerLangList.innerHTML = window.PT_I18N.LANGUAGES.map(lang => {
+            const selected = lang.code === activeCode;
+            return `
+                <button type="button" class="drawer-lang-btn ${selected ? "is-selected" : ""}" data-select-lang="${esc(lang.code)}" aria-current="${selected ? "true" : "false"}" title="${esc(lang.english)}">
+                    <span class="drawer-lang-name">${esc(lang.native)}</span>
+                    <span class="drawer-lang-code">${esc(lang.badge)}</span>
+                </button>
+            `;
+        }).join("");
+    }
+
+    function applyStaticI18n() {
+        if (!window.PT_I18N) return;
+        document.querySelectorAll("[data-i18n]").forEach(el => {
+            const key = el.getAttribute("data-i18n");
+            if (key) el.textContent = t(key, el.textContent);
+        });
+        document.querySelectorAll("[data-i18n-placeholder]").forEach(el => {
+            const key = el.getAttribute("data-i18n-placeholder");
+            if (key) el.setAttribute("placeholder", t(key, el.getAttribute("placeholder") || ""));
+        });
+    }
+
+    async function switchLanguage(langCode, { silent = false, persist = true } = {}) {
+        if (!window.PT_I18N) return;
+        const meta = await window.PT_I18N.setLang(langCode, persist);
+        applyStaticI18n();
+        renderDrawerLangPicker();
+        syncAll();
+        requestAnimationFrame(() => {
+            syncPillsInitial();
+            const activeLoreBtn = loreRail.querySelector(".sub-pill-btn.active");
+            if (activeLoreBtn) lorePill.positionTo(activeLoreBtn, false);
+        });
+        if (!silent) {
+            showToast(t("toast.langAuto", "Language set to {lang}").replace("{lang}", meta.native));
+        }
+    }
+
+    if (drawerLangToggle && drawerLangAccordion) {
+        drawerLangToggle.addEventListener("click", () => {
+            const open = drawerLangAccordion.classList.toggle("is-open");
+            drawerLangToggle.setAttribute("aria-expanded", String(open));
+        });
+    }
+
+    if (drawerLangList) {
+        drawerLangList.addEventListener("click", (e) => {
+            const btn = e.target.closest("[data-select-lang]");
+            if (!btn) return;
+            const code = btn.dataset.selectLang;
+            if (!code) return;
+            closeOverlays();
+            switchLanguage(code);
+        });
+    }
+
+    (async function initLanguage() {
+        if (!window.PT_I18N) return;
+        renderDrawerLangPicker();
+        const saved = window.PT_I18N.getSavedLang();
+        if (saved) {
+            if (saved !== "en") await switchLanguage(saved, { silent: true, persist: false });
+            return;
+        }
+        const detected = window.PT_I18N.detectBrowserLang();
+        if (detected && detected !== "en") {
+            const meta = await window.PT_I18N.setLang(detected, true);
+            applyStaticI18n();
+            renderDrawerLangPicker();
+            syncAll();
+            requestAnimationFrame(syncPillsInitial);
+            showToast(
+                t("toast.langAuto", "Language set to {lang}").replace("{lang}", meta.native),
+                () => switchLanguage("en"),
+                t("toast.switchEnglish", "English")
+            );
+        }
+    })();
 
     if (returnActiveEventBtn) {
         returnActiveEventBtn.addEventListener("click", () => {

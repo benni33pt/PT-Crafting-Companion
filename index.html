@@ -21,7 +21,7 @@
     <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap">
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <noscript><link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet"></noscript>
-    <link rel="stylesheet" href="css/styles.css?v=3.3.0">
+    <link rel="stylesheet" href="css/styles.css?v=3.4.0">
 </head>
 <body>
     <div class="ambient-stage" aria-hidden="true"></div>
@@ -59,7 +59,7 @@
                         <line x1="8" y1="17" x2="10" y2="17"></line>
                         <line x1="14" y1="17" x2="16" y2="17"></line>
                     </svg>
-                    <span>Calculator</span>
+                    <span data-i18n="nav.calculator">Calculator</span>
                 </button>
 
                 <button type="button" role="tab" id="tab-checklist" aria-selected="false" aria-controls="panel-checklist" class="pill-nav-btn" data-tab="checklist">
@@ -67,7 +67,7 @@
                         <path d="M9 11l2 2 4-4"></path>
                         <rect x="4" y="4" width="16" height="16" rx="4"></rect>
                     </svg>
-                    <span>Checklist</span>
+                    <span data-i18n="nav.checklist">Checklist</span>
                     <span class="pill-count-badge tabular" id="navChecklistCount" style="display:none;">0</span>
                 </button>
 
@@ -78,7 +78,7 @@
                         <rect x="11" y="7" width="3" height="12" rx="1"></rect>
                         <rect x="16" y="4" width="3" height="15" rx="1"></rect>
                     </svg>
-                    <span>Stats</span>
+                    <span data-i18n="nav.stats">Stats</span>
                 </button>
 
                 <button type="button" role="tab" id="tab-lore" aria-selected="false" aria-controls="panel-lore" class="pill-nav-btn" data-tab="lore">
@@ -86,8 +86,8 @@
                         <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H12v16H6.5A2.5 2.5 0 0 1 4 17.5v-11Z"></path>
                         <path d="M20 6.5A2.5 2.5 0 0 0 17.5 4H12v16h5.5a2.5 2.5 0 0 0 2.5-2.5v-11Z"></path>
                     </svg>
-                    <span class="label-desktop">Materials &amp; Lore</span>
-                    <span class="label-mobile">Lore</span>
+                    <span class="label-desktop" data-i18n="nav.lore">Materials &amp; Lore</span>
+                    <span class="label-mobile" data-i18n="nav.loreShort">Lore</span>
                 </button>
             </nav>
 
@@ -185,7 +185,7 @@
                     <span id="eventCountdown" class="tabular">Loading timer...</span>
                 </span>
                 <a class="patch-pill" id="heroPatchLink" href="https://notice.haegin.kr/article/8586/English" target="_blank" rel="noopener noreferrer">
-                    <span>Patch Notes</span>
+                    <span data-i18n="nav.patchNotes">Patch Notes</span>
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M7 17L17 7"></path>
                         <path d="M8 7h9v9"></path>
@@ -228,14 +228,14 @@
                                 <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                             </svg>
                         </button>
-                        <input type="search" id="itemSearchInput" class="search-pill-input" placeholder="Filter items or mats..." aria-label="Filter items">
+                        <input type="search" id="itemSearchInput" class="search-pill-input" placeholder="Filter items or mats..." data-i18n-placeholder="calc.searchPlaceholder" aria-label="Filter items">
                         <button type="button" class="search-close-btn" id="searchCloseBtn" aria-label="Close search">
                             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
                         </button>
                     </div>
 
-                    <button type="button" class="action-chip primary" id="addAllBtn">+1 All</button>
-                    <button type="button" class="action-chip" id="selectedOnlyBtn" aria-pressed="false"><span class="label-desktop">Selected Only</span><span class="label-mobile">Selected</span></button>
+                    <button type="button" class="action-chip primary" id="addAllBtn" data-i18n="calc.addAll">+1 All</button>
+                    <button type="button" class="action-chip" id="selectedOnlyBtn" aria-pressed="false"><span class="label-desktop" data-i18n="calc.selectedOnly">Selected Only</span><span class="label-mobile" data-i18n="calc.selectedShort">Selected</span></button>
 
                     <select id="sortSelect" class="sort-pill" aria-label="Sort items">
                         <option value="default">Sort: Default</option>
@@ -267,7 +267,7 @@
             <div class="progress-card" id="checklistProgressCard" style="display:none;">
                 <div class="progress-top">
                     <div class="progress-heading">
-                        <h2 class="progress-title">Project Progress</h2>
+                        <h2 class="progress-title" data-i18n="checklist.progress">Project Progress</h2>
                         <span class="progress-sub tabular" id="progressRatioText">0 / 0 crafted</span>
                     </div>
                     <div style="display:flex; align-items:center; gap:10px;">
@@ -301,8 +301,8 @@
                             </svg>
                         </span>
                         <div>
-                            <div class="sync-title">Transfer Progress</div>
-                            <div class="sync-sub">Move goals, checkoffs, and owned bag stock between devices</div>
+                            <div class="sync-title" data-i18n="checklist.transferTitle">Transfer Progress</div>
+                            <div class="sync-sub" data-i18n="checklist.transferSub">Move goals, checkoffs, and owned bag stock between devices</div>
                         </div>
                     </div>
                     <div class="sync-actions">
@@ -356,7 +356,7 @@
             <div class="stats-action-bar">
                 <div class="stats-action-left">
                     <img src="Images/MusicBoxVillage/event-emblem.png" alt="" class="stats-emblem-mini" id="statsEmblemMini">
-                    <span class="stats-action-title">Event Summary</span>
+                    <span class="stats-action-title" data-i18n="stats.summary">Event Summary</span>
                 </div>
                 <button type="button" class="action-chip primary" id="openSummaryCardBtn">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -364,7 +364,7 @@
                         <circle cx="8.5" cy="8.5" r="1.5"></circle>
                         <polyline points="21 15 16 10 5 21"></polyline>
                     </svg>
-                    <span>Export Card</span>
+                    <span data-i18n="stats.exportCard">Export Card</span>
                 </button>
             </div>
             <div class="stats-kpi-grid" id="statsKpiGrid"></div>
@@ -417,7 +417,7 @@
                 <span class="dock-currency-pill tabular" id="dockCurrencyPill" style="display:none;"></span>
             </div>
             <span class="dock-toggle-pill">
-                <span id="dockToggleText">Materials</span>
+                <span id="dockToggleText" data-i18n="dock.materials">Materials</span>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <polyline points="18 15 12 9 6 15"></polyline>
                 </svg>
@@ -456,8 +456,20 @@
             </button>
         </div>
 
-        <span class="drawer-label">App</span>
+        <span class="drawer-label" data-i18n="drawer.app">App</span>
         <div class="drawer-group">
+            <a href="cards.html" class="drawer-link" id="drawerCardsLink">
+                <span class="drawer-link-left">
+                    <span class="drawer-link-icon accent-mint" aria-hidden="true">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="4" width="13" height="17" rx="2.5"></rect>
+                            <path d="M16 7h2.5A2.5 2.5 0 0 1 21 9.5v10A2.5 2.5 0 0 1 18.5 22H9"></path>
+                        </svg>
+                    </span>
+                    <span data-i18n="drawer.cardTrades">Card Archive</span>
+                </span>
+                <span class="drawer-pill-badge mint">256</span>
+            </a>
             <div class="drawer-accordion" id="drawerEventAccordion">
                 <button type="button" class="drawer-link drawer-accordion-trigger" id="drawerEventToggle" aria-expanded="false" aria-controls="drawerEventBody">
                     <span class="drawer-link-left">
@@ -468,7 +480,7 @@
                                 <line x1="10" y1="14" x2="14" y2="14"></line>
                             </svg>
                         </span>
-                        <span>Event Index</span>
+                        <span data-i18n="drawer.eventIndex">Event Index</span>
                     </span>
                     <span class="drawer-accordion-right">
                         <span class="drawer-pill-badge gold tabular" id="drawerEventCountBadge">1</span>
@@ -481,6 +493,31 @@
                     <div class="drawer-accordion-inner" id="drawerEventList"></div>
                 </div>
             </div>
+            <div class="drawer-accordion" id="drawerLangAccordion">
+                <button type="button" class="drawer-link drawer-accordion-trigger" id="drawerLangToggle" aria-expanded="false" aria-controls="drawerLangBody">
+                    <span class="drawer-link-left">
+                        <span class="drawer-link-icon accent-gold" aria-hidden="true">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="9"></circle>
+                                <line x1="3" y1="12" x2="21" y2="12"></line>
+                                <path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"></path>
+                            </svg>
+                        </span>
+                        <span data-i18n="drawer.language">Language</span>
+                    </span>
+                    <span class="drawer-accordion-right">
+                        <span class="drawer-pill-badge gold" id="drawerLangBadge">EN</span>
+                        <svg class="drawer-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                    </span>
+                </button>
+                <div class="drawer-accordion-body" id="drawerLangBody">
+                    <div class="drawer-accordion-inner">
+                        <div class="drawer-lang-grid" id="drawerLangList"></div>
+                    </div>
+                </div>
+            </div>
             <button type="button" class="drawer-link" id="drawerTransferBtn">
                 <span class="drawer-link-left">
                     <span class="drawer-link-icon accent-gold" aria-hidden="true">
@@ -491,7 +528,7 @@
                             <path d="M21 17H3"></path>
                         </svg>
                     </span>
-                    <span>Transfer Progress</span>
+                    <span data-i18n="drawer.transfer">Transfer Progress</span>
                 </span>
                 <span class="drawer-pill-badge gold">Sync</span>
             </button>
@@ -631,10 +668,11 @@
     </div>
 
     <!-- Zero-dependency Global Data Scripts (file:// & GitHub Pages compatible) -->
-    <script src="js/playtogether_core.js?v=3.0.0"></script>
-    <script src="js/music_box_village_data.js?v=3.3.0"></script>
-    <script src="js/event_registry.js?v=3.3.0"></script>
-    <script src="js/bgm_catalog.js?v=3.0.0"></script>
-    <script src="js/app.js?v=3.3.0"></script>
+    <script src="js/i18n_core.js?v=3.4.0"></script>
+    <script src="js/playtogether_core.js?v=3.4.0"></script>
+    <script src="js/music_box_village_data.js?v=3.4.0"></script>
+    <script src="js/event_registry.js?v=3.4.0"></script>
+    <script src="js/bgm_catalog.js?v=3.4.0"></script>
+    <script src="js/app.js?v=3.4.0"></script>
 </body>
 </html>
