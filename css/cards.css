@@ -9,7 +9,7 @@
 }
 
 .cards-page .nav-shell {
-    background: linear-gradient(180deg, rgba(10, 8, 18, 0.96) 0%, rgba(10, 8, 18, 0.78) 68%, rgba(10, 8, 18, 0) 100%);
+    background: linear-gradient(180deg, #0A0812 0%, #0A0812 58%, rgba(10, 8, 18, 0.9) 82%, rgba(10, 8, 18, 0) 100%);
 }
 
 .cards-nav-center {
@@ -140,15 +140,16 @@
     color: var(--accent-gold);
 }
 
-/* Clean Filter & Search Toolbar (non-sticky, matching index.html Calculator toolbar) */
+/* Clean Search Toolbar (non-sticky, single-row on both desktop & mobile) */
 .cards-toolbar {
     position: relative;
+    top: auto;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
-    flex-wrap: wrap;
-    padding: 10px 13px;
+    flex-wrap: nowrap;
+    padding: 9px 12px;
     margin-bottom: 16px;
     border-radius: 16px;
     background: rgba(16, 13, 26, 0.82);
@@ -207,9 +208,11 @@
     font-size: 0.74rem;
     font-weight: 700;
     color: var(--text-muted);
-    padding: 4px 10px;
+    padding: 5px 11px;
     border-radius: 999px;
     background: rgba(255, 255, 255, 0.05);
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 
 /* Album Sections with Official Circular Emblems */
@@ -447,11 +450,29 @@
 }
 
 .lightbox-card-3d.is-spinning-in {
-    animation: cardSpinEntrance 780ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation: cardSpinEntrance 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .lightbox-card-3d.is-manual-spin {
-    animation: cardManualSpin 720ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation: cardManualSpin 640ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.lightbox-card-3d.is-step-next {
+    animation: cardStepNext 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.lightbox-card-3d.is-step-prev {
+    animation: cardStepPrev 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes cardStepNext {
+    0% { opacity: 0.25; transform: translateX(34px) rotateY(-18deg) scale(0.94); }
+    100% { opacity: 1; transform: translateX(0) rotateY(0deg) scale(1); }
+}
+
+@keyframes cardStepPrev {
+    0% { opacity: 0.25; transform: translateX(-34px) rotateY(18deg) scale(0.94); }
+    100% { opacity: 1; transform: translateX(0) rotateY(0deg) scale(1); }
 }
 
 @keyframes cardSpinEntrance {
@@ -629,17 +650,10 @@
 }
 
 @media (max-width: 640px) {
-    .cards-page .brand-chip {
-    text-decoration: none;
-}
-
-.cards-page .nav-shell {
-    background: linear-gradient(180deg, rgba(10, 8, 18, 0.96) 0%, rgba(10, 8, 18, 0.78) 68%, rgba(10, 8, 18, 0) 100%);
-}
-
-.cards-nav-center { display: none; }
-    .cards-toolbar { top: 64px; padding: 9px; }
-    .cards-search-wrap, .cards-search-input { width: 100%; }
+    .cards-nav-center { display: none; }
+    .cards-toolbar { padding: 8px 10px; }
+    .cards-search-wrap { flex: 1; min-width: 0; max-width: none !important; }
+    .cards-search-input { width: 100%; font-size: 16px; padding: 7px 12px; }
     .album-grid {
         grid-template-columns: repeat(4, minmax(0, 1fr));
         gap: 7px;
