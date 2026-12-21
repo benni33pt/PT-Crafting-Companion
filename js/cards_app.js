@@ -16,6 +16,32 @@
     let searchQuery = "";
     let currentLightboxCardIdx = null;
 
+    // Infinite-resolution vector SVG matching Play Together's ornate scalloped Gold Card frame
+    function buildGoldFrameSvg(cls, idPrefix) {
+        const gId = `${idPrefix}_g`;
+        const cId = `${idPrefix}_c`;
+        // Outer rounded rect (201x256, r=21) with inner scalloped cutout (even-odd fill rule)
+        const outer = "M 21 0 H 180 A 21 21 0 0 1 201 21 V 235 A 21 21 0 0 1 180 256 H 21 A 21 21 0 0 1 0 235 V 21 A 21 21 0 0 1 21 0 Z";
+        const inner = "M 49 16 H 152 A 16 16 0 0 1 168 32 A 17 17 0 0 1 185 49 V 207 A 17 17 0 0 1 168 224 A 16 16 0 0 1 152 240 H 49 A 16 16 0 0 1 33 224 A 17 17 0 0 1 16 207 V 49 A 17 17 0 0 1 33 32 A 16 16 0 0 1 49 16 Z";
+        return `<svg class="${cls}" viewBox="0 0 201 256" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+                <linearGradient id="${gId}" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stop-color="#FFF59D"/>
+                    <stop offset="38%" stop-color="#FFE05C"/>
+                    <stop offset="100%" stop-color="#FFB61D"/>
+                </linearGradient>
+                <clipPath id="${cId}"><path fill-rule="evenodd" d="${outer} ${inner}"/></clipPath>
+            </defs>
+            <path fill="url(#${gId})" fill-rule="evenodd" d="${outer} ${inner}"/>
+            <g clip-path="url(#${cId})">
+                <polygon points="-10,48 92,-12 132,-12 -10,74" fill="rgba(255,255,255,0.68)"/>
+                <polygon points="10,264 212,146 212,170 46,264" fill="rgba(255,255,255,0.22)"/>
+            </g>
+            <path d="${inner}" fill="none" stroke="#C98712" stroke-width="2.2"/>
+            <rect x="1.2" y="1.2" width="198.6" height="253.6" rx="20" fill="none" stroke="#D99816" stroke-width="2.4"/>
+        </svg>`;
+    }
+
     function getActiveCol() {
         return collections[activeColIdx] || collections[0];
     }
@@ -145,7 +171,7 @@
                                 <button type="button" class="museum-card ${isGold ? "is-gold" : ""}" data-inspect-card="${card.idx}" title="${esc(title)}">
                                     <div class="museum-card-stage">
                                         <img src="${esc(card.image)}" alt="${esc(title)}" class="museum-card-art" loading="lazy" decoding="async">
-                                        ${isGold && cardUI.goldFrame ? `<img src="${esc(cardUI.goldFrame)}" alt="" class="museum-gold-frame" aria-hidden="true">` : ""}
+                                        ${isGold ? buildGoldFrameSvg("museum-gold-frame", `mg_${card.idx}`) : ""}
                                         ${starSrc ? `<img src="${esc(starSrc)}" alt="${card.stars} stars" class="museum-card-stars">` : ""}
                                     </div>
                                     <div class="museum-card-caption">${esc(title)}</div>
@@ -213,10 +239,9 @@
         card3d.classList.toggle("is-gold", isGold);
         const artImg = document.getElementById("lbArtImg");
         if (artImg) { artImg.src = card.image; artImg.alt = title; }
-        const frameImg = document.getElementById("lbGoldFrame");
-        if (frameImg) {
-            frameImg.style.display = (isGold && cardUI.goldFrame) ? "block" : "none";
-            if (isGold && cardUI.goldFrame) frameImg.src = cardUI.goldFrame;
+        const frameEl = document.getElementById("lbGoldFrame");
+        if (frameEl) {
+            frameEl.style.display = isGold ? "block" : "none";
         }
         const starImg = document.getElementById("lbStarsImg");
         if (starImg) {
@@ -262,7 +287,7 @@
                 <div class="lightbox-card-3d" id="lightboxCard3d">
                     <div class="lightbox-face lightbox-face-front">
                         <img id="lbArtImg" src="" alt="" class="lightbox-art">
-                        <img id="lbGoldFrame" src="" alt="" class="lightbox-gold-frame" aria-hidden="true" style="display:none;">
+                        <div id="lbGoldFrame" class="lightbox-gold-frame" style="display:none;">${buildGoldFrameSvg("lightbox-gold-frame", "lb_gold")}</div>
                         <img id="lbStarsImg" src="" alt="" class="lightbox-stars" style="display:none;">
                         <div class="lightbox-glare" id="lightboxGlare"></div>
                     </div>
@@ -348,14 +373,14 @@
         ensureLightboxShell();
         const card3d = document.getElementById("lightboxCard3d");
 
-        // Preload target card & warm adjacent cards before spinning
-        await preloadCardImage(card.image);
+        // Warm adjacent cards in background
         const prevIdx = (cardIdx - 1 + cards.length) % cards.length;
         const nextIdx = (cardIdx + 1) % cards.length;
         preloadCardImage(cards[prevIdx].image);
         preloadCardImage(cards[nextIdx].image);
 
         if (transitionMode === "next" || transitionMode === "prev") {
+            await preloadCardImage(card.image);
             isLightboxFlipping = true;
             card3d.style.transform = "";
             card3d.classList.remove("is-spinning-in", "is-manual-spin", "is-flip-in-next", "is-flip-in-prev", "is-flip-out-next", "is-flip-out-prev");
@@ -371,17 +396,14 @@
             return;
         }
 
-        // Initial open: populate & show modal first, then kick off 3D spin on next GPU frame
+        // Initial open: grid image is already decoded, so animate immediately with zero rAF flash/hitch
         populateLightboxDom(cardIdx);
         card3d.style.transform = "";
         card3d.classList.remove("is-spinning-in", "is-manual-spin", "is-flip-in-next", "is-flip-in-prev", "is-flip-out-next", "is-flip-out-prev");
+        void card3d.offsetWidth;
+        card3d.classList.add("is-spinning-in");
         scrim.classList.add("open");
         lightbox.classList.add("open");
-        requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-                card3d.classList.add("is-spinning-in");
-            });
-        });
     }
 
     // -----------------------------------------------------------------
