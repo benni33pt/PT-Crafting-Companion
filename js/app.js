@@ -3155,7 +3155,7 @@
         ctx.fillStyle = "#A9A1C4";
         ctx.font = `600 21px ${fontSans}`;
         ctx.textAlign = "right";
-        ctx.fillText("benni33pt.github.io/PT-Crafting-Companion", padX + innerW, footerY + 1);
+        ctx.fillText("benni33.app", padX + innerW, footerY + 1);
         ctx.textAlign = "left";
     }
 
