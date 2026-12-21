@@ -668,6 +668,77 @@
        ================================================================= */
     let lastNavBadgeKey = null;
 
+    let dockDrawerDirty = true;
+    let lastDockQueueSnapshot = null;
+
+    function renderDockDrawerContent(q, exceedsEvent) {
+        const inner = document.getElementById("dockMaterialsInner");
+        if (!inner) return;
+        dockDrawerDirty = false;
+        const entries = Object.entries(q.totals)
+            .filter(([, count]) => count > 0)
+            .map(([name, totalNeeded]) => {
+                const owned = state.owned[name] || 0;
+                const remaining = Math.max(0, totalNeeded - owned);
+                return {
+                    name, totalNeeded, owned, remaining,
+                    ready: remaining === 0,
+                    meta: glossaryMap.get(name) || null,
+                    cat: getMaterialCategory(name)
+                };
+            })
+            .sort((a, b) => a.cat.order - b.cat.order || b.remaining - a.remaining || b.totalNeeded - a.totalNeeded);
+
+        if (!entries.length) {
+            inner.innerHTML = `<div style="color:var(--text-muted); font-size:0.86rem; padding:6px 0;">Select items on Calculator to see required materials and track what you already own.</div>`;
+            return;
+        }
+
+        const hasAnyOwned = Object.values(state.owned).some(v => v > 0);
+        let html = `
+            <div class="dock-meta-bar">
+                ${exceedsEvent
+                    ? `<span class="dock-warn-text">Queue (${esc(fmtDuration(q.parallelMins))}) exceeds remaining event time</span>`
+                    : `<span>Tap any material to enter what you already own</span>`
+                }
+                ${hasAnyOwned ? `<button type="button" class="dock-clear-owned" id="clearOwnedBtn">Clear Owned</button>` : ""}
+            </div>
+        `;
+
+        const grouped = new Map();
+        entries.forEach(item => {
+            if (!grouped.has(item.cat.group)) grouped.set(item.cat.group, []);
+            grouped.get(item.cat.group).push(item);
+        });
+
+        grouped.forEach((groupItems, groupName) => {
+            const isSingle = groupItems.length === 1;
+            html += `
+                <div class="dock-group">
+                    <div class="dock-group-label">${esc(groupName)}</div>
+                    <div class="dock-mat-grid">
+                        ${groupItems.map(m => `
+                            <div class="dock-mat-card ${m.ready ? "is-ready" : ""} ${isSingle ? "full-row" : ""}" data-open-material="${esc(m.name)}" role="button" tabindex="0">
+                                <div class="dock-mat-left">
+                                    ${m.meta && m.meta.image ? `<img src="${esc(m.meta.image)}" alt="" loading="lazy">` : ""}
+                                    <div style="min-width:0;">
+                                        <div class="dock-mat-name" title="${esc(getMatName(m.name))}">${esc(getMatName(m.name))}</div>
+                                        <div class="dock-mat-sub tabular" style="color:${m.owned > 0 ? "var(--text-muted)" : m.cat.color};">
+                                            ${m.owned > 0 ? `Have ${m.owned.toLocaleString()} / ${m.totalNeeded.toLocaleString()}` : esc(m.cat.badge)}
+                                        </div>
+                                    </div>
+                                </div>
+                                <span class="dock-mat-qty tabular">${m.ready ? "✓ Ready" : m.remaining.toLocaleString()}</span>
+                            </div>
+                        `).join("")}
+                    </div>
+                </div>
+            `;
+        });
+
+        inner.innerHTML = html;
+    }
+
     function renderDockAndBadge() {
         const q = computeActiveQueue();
 
@@ -686,7 +757,7 @@
         document.getElementById("dockParallelTime").textContent = fmtDuration(q.parallelMins);
         document.getElementById("dockRemainingCount").textContent = `${q.remainingCount} ${q.remainingCount === 1 ? "Item" : "Items"}`;
 
-        // Glanceable Event Currency Pill (subtracts owned!)
+        // Glanceable Event Currency Pill (in-place DOM update so the icon never reloads/flickers)
         const currEl = document.getElementById("dockCurrencyPill");
         const currName = activeEvent.eventCurrency;
         const totalCurr = q.totals[currName] || 0;
@@ -694,76 +765,37 @@
             const ownedCurr = state.owned[currName] || 0;
             const remCurr = Math.max(0, totalCurr - ownedCurr);
             const meta = glossaryMap.get(currName);
+            const imgSrc = meta && meta.image ? meta.image : "";
             currEl.classList.toggle("is-ready", remCurr === 0);
-            currEl.innerHTML = `${meta && meta.image ? `<img src="${esc(meta.image)}" alt="">` : ""}<span>${remCurr === 0 ? "✓ 0" : remCurr.toLocaleString()}</span>`;
+            let imgEl = currEl.querySelector("img");
+            let spanEl = currEl.querySelector("span");
+            if (imgSrc) {
+                if (!imgEl) {
+                    imgEl = document.createElement("img");
+                    imgEl.alt = "";
+                    currEl.prepend(imgEl);
+                }
+                if (imgEl.getAttribute("src") !== imgSrc) imgEl.src = imgSrc;
+            } else if (imgEl) {
+                imgEl.remove();
+            }
+            if (!spanEl) {
+                spanEl = document.createElement("span");
+                currEl.appendChild(spanEl);
+            }
+            spanEl.textContent = remCurr === 0 ? "✓ 0" : remCurr.toLocaleString();
             currEl.title = `${getMatName(currName)}: ${remCurr.toLocaleString()} remaining (Need ${totalCurr.toLocaleString()}, Have ${ownedCurr.toLocaleString()})`;
             currEl.style.display = "inline-flex";
         } else {
             currEl.style.display = "none";
         }
 
-        // Grouped Material Tiles inside expandable drawer
-        const entries = Object.entries(q.totals)
-            .filter(([, count]) => count > 0)
-            .map(([name, totalNeeded]) => {
-                const owned = state.owned[name] || 0;
-                const remaining = Math.max(0, totalNeeded - owned);
-                return {
-                    name, totalNeeded, owned, remaining,
-                    ready: remaining === 0,
-                    meta: glossaryMap.get(name) || null,
-                    cat: getMaterialCategory(name)
-                };
-            })
-            .sort((a, b) => a.cat.order - b.cat.order || b.remaining - a.remaining || b.totalNeeded - a.totalNeeded);
-
-        const inner = document.getElementById("dockMaterialsInner");
-        if (!entries.length) {
-            inner.innerHTML = `<div style="color:var(--text-muted); font-size:0.86rem; padding:6px 0;">Select items on Calculator to see required materials and track what you already own.</div>`;
+        // Only rebuild hidden dock drawer cards when open (prevents 25+ hidden image reloads on every +/- tap)
+        lastDockQueueSnapshot = { q, exceedsEvent };
+        if (dockEl.classList.contains("open")) {
+            renderDockDrawerContent(q, exceedsEvent);
         } else {
-            const hasAnyOwned = Object.values(state.owned).some(v => v > 0);
-            let html = `
-                <div class="dock-meta-bar">
-                    ${exceedsEvent
-                        ? `<span class="dock-warn-text">Queue (${esc(fmtDuration(q.parallelMins))}) exceeds remaining event time</span>`
-                        : `<span>Tap any material to enter what you already own</span>`
-                    }
-                    ${hasAnyOwned ? `<button type="button" class="dock-clear-owned" id="clearOwnedBtn">Clear Owned</button>` : ""}
-                </div>
-            `;
-
-            const grouped = new Map();
-            entries.forEach(item => {
-                if (!grouped.has(item.cat.group)) grouped.set(item.cat.group, []);
-                grouped.get(item.cat.group).push(item);
-            });
-
-            grouped.forEach((groupItems, groupName) => {
-                const isSingle = groupItems.length === 1;
-                html += `
-                    <div class="dock-group">
-                        <div class="dock-group-label">${esc(groupName)}</div>
-                        <div class="dock-mat-grid">
-                            ${groupItems.map(m => `
-                                <div class="dock-mat-card ${m.ready ? "is-ready" : ""} ${isSingle ? "full-row" : ""}" data-open-material="${esc(m.name)}" role="button" tabindex="0">
-                                    <div class="dock-mat-left">
-                                        ${m.meta && m.meta.image ? `<img src="${esc(m.meta.image)}" alt="" loading="lazy">` : ""}
-                                        <div style="min-width:0;">
-                                            <div class="dock-mat-name" title="${esc(getMatName(m.name))}">${esc(getMatName(m.name))}</div>
-                                            <div class="dock-mat-sub tabular" style="color:${m.owned > 0 ? "var(--text-muted)" : m.cat.color};">
-                                                ${m.owned > 0 ? `Have ${m.owned.toLocaleString()} / ${m.totalNeeded.toLocaleString()}` : esc(m.cat.badge)}
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <span class="dock-mat-qty tabular">${m.ready ? "✓ Ready" : m.remaining.toLocaleString()}</span>
-                                </div>
-                            `).join("")}
-                        </div>
-                    </div>
-                `;
-            });
-
-            inner.innerHTML = html;
+            dockDrawerDirty = true;
         }
 
         if (nextBadgeKey !== lastNavBadgeKey) {
@@ -877,6 +909,74 @@
         }).join("");
         clearMobileScrollSheen();
         requestAnimationFrame(updateMobileScrollSheen);
+    }
+
+    function updateCalculatorCardEl(card) {
+        if (!card) return;
+        const id = card.dataset.id;
+        const goal = state.quantities[id] || 0;
+        const done = Math.min(goal, state.completed[id] || 0);
+        const allDone = goal > 0 && done >= goal;
+
+        card.classList.toggle("has-qty", goal > 0);
+        card.classList.toggle("is-all-crafted", allDone);
+
+        const input = card.querySelector(".qty-input");
+        if (input && input.value !== String(goal)) {
+            input.value = String(goal);
+        }
+
+        const footerLeft = card.querySelector(".craft-footer-left");
+        if (footerLeft) {
+            let pill = footerLeft.querySelector(".crafted-status-pill");
+            if (done > 0) {
+                if (!pill) {
+                    pill = document.createElement("span");
+                    pill.className = "crafted-status-pill tabular";
+                    footerLeft.appendChild(pill);
+                }
+                pill.textContent = allDone ? "✓ Done" : `${done}/${goal} done`;
+            } else if (pill) {
+                pill.remove();
+            }
+        }
+    }
+
+    function updateCalculatorInPlace(changedItemId) {
+        const grid = document.getElementById("calculatorGrid");
+        if (!grid) return;
+
+        // When filtering by Selected Only, adding/removing a 0<->1 item changes card membership
+        if (state.selectedOnly) {
+            if (changedItemId) {
+                const card = Array.from(grid.querySelectorAll(".craft-card")).find(c => c.dataset.id === changedItemId);
+                const goal = state.quantities[changedItemId] || 0;
+                if (card && goal > 0) {
+                    updateCalculatorCardEl(card);
+                    return;
+                }
+            }
+            renderCalculator();
+            return;
+        }
+
+        const cards = grid.querySelectorAll(".craft-card");
+        if (!cards.length) {
+            renderCalculator();
+            return;
+        }
+
+        if (changedItemId) {
+            for (const card of cards) {
+                if (card.dataset.id === changedItemId) {
+                    updateCalculatorCardEl(card);
+                    return;
+                }
+            }
+            return;
+        }
+
+        cards.forEach(updateCalculatorCardEl);
     }
 
     /* =================================================================
@@ -1599,6 +1699,19 @@
         }
     }
 
+    function syncQuantitiesInPlace(changedItemId) {
+        saveState();
+        renderDockAndBadge();
+        if (state.tab === "calculator") updateCalculatorInPlace(changedItemId || null);
+        else if (state.tab === "checklist") renderChecklist();
+        else if (state.tab === "stats") renderStats();
+        else if (state.tab === "lore") renderLore();
+        if (inspectedItemId) {
+            const input = document.getElementById("modalQtyInput");
+            if (input) input.value = state.quantities[inspectedItemId] || 0;
+        }
+    }
+
     /* =================================================================
        NAVIGATION & EVENT DELEGATION
        ================================================================= */
@@ -1689,7 +1802,7 @@
             const nextGoal = Math.max(0, (state.quantities[id] || 0) + Number(stepBtn.dataset.step));
             state.quantities[id] = nextGoal;
             if ((state.completed[id] || 0) > nextGoal) state.completed[id] = nextGoal;
-            syncAll();
+            syncQuantitiesInPlace(id);
             return;
         }
 
@@ -1833,7 +1946,7 @@
         const nextGoal = Math.max(0, parseInt(qtyInput.value, 10) || 0);
         state.quantities[id] = nextGoal;
         if ((state.completed[id] || 0) > nextGoal) state.completed[id] = nextGoal;
-        syncAll();
+        syncQuantitiesInPlace(id);
     });
     document.addEventListener("focusin", e => {
         if (e.target.matches("[data-qty-input]")) e.target.select();
@@ -1982,11 +2095,11 @@
         const list = state.category === "furniture" ? dataset.items : dataset.pets;
         const snap = { ...state.quantities };
         list.forEach(it => { state.quantities[it.id] = (state.quantities[it.id] || 0) + 1; });
-        syncAll();
+        syncQuantitiesInPlace(null);
         const label = state.category === "furniture" ? activeEvent.workshopTitle : activeEvent.petWorkshopTitle;
         showToast(`Added +1 of each in ${label}`, () => {
             state.quantities = snap;
-            syncAll();
+            syncQuantitiesInPlace(null);
         });
     });
     document.getElementById("selectedOnlyBtn").addEventListener("click", e => {
@@ -2030,12 +2143,12 @@
             state.completed = {};
             state.owned = {};
             hasCelebratedCompletion = false;
-            syncAll();
+            syncQuantitiesInPlace(null);
             showToast(`Reset ${activeEvent.name} progress`, () => {
                 state.quantities = snapQ;
                 state.completed = snapD;
                 state.owned = snapO;
-                syncAll();
+                syncQuantitiesInPlace(null);
             });
         }
 
@@ -2184,6 +2297,9 @@
     const dockToggleBtn = document.getElementById("dockToggleBtn");
     dockToggleBtn.addEventListener("click", () => {
         const open = dockEl.classList.toggle("open");
+        if (open && dockDrawerDirty && lastDockQueueSnapshot) {
+            renderDockDrawerContent(lastDockQueueSnapshot.q, lastDockQueueSnapshot.exceedsEvent);
+        }
         dockToggleBtn.setAttribute("aria-expanded", String(open));
         document.getElementById("dockToggleText").textContent = open ? "Hide" : "Materials";
         updateScrollTopButton();
