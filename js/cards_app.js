@@ -174,7 +174,7 @@
                                         ${isGold ? buildGoldFrameSvg("museum-gold-frame", `mg_${card.idx}`) : ""}
                                         ${starSrc ? `<img src="${esc(starSrc)}" alt="${card.stars} stars" class="museum-card-stars">` : ""}
                                     </div>
-                                    <div class="museum-card-caption">${esc(title)}</div>
+                                    <div class="museum-card-caption"><span class="museum-card-caption-text">${esc(title)}</span></div>
                                 </button>
                             `;
                         }).join("")}
