@@ -26,22 +26,13 @@
     text-decoration: none;
 }
 
-/* Match index.html's exact sticky nav-shell + top-safe-cap + bottom-safe-cap so iOS 26 Safari
-   consistently samples solid #0A0812 for both the top status bar and bottom URL bar */
+/* Crisp top bar & bottom safe-area cap — zero drooping shadow bands,
+   while keeping iOS 26 Safari status bar & URL bar locked to solid #0A0812 */
 .cards-page .nav-shell {
     background-color: #0A0812;
     background: #0A0812;
-}
-
-.cards-page .nav-shell::after {
-    content: "";
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 100%;
-    height: 14px;
-    background: linear-gradient(180deg, #0A0812 0%, rgba(10, 8, 18, 0) 100%);
-    pointer-events: none;
+    padding-bottom: 8px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 }
 
 .bottom-safe-cap {
