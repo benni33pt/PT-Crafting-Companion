@@ -1,11 +1,11 @@
 {
-  "name": "PlayTogether Companion",
-  "short_name": "PT Companion",
-  "description": "Play Together crafting calculator, checklist, material tracker, and overworld BGM jukebox.",
+  "name": "PT Workshop",
+  "short_name": "PT Workshop",
+  "description": "Play Together event crafting calculator, checklist, material tracker, card archive, and Kaia Jukebox.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#0A0812",
-  "theme_color": "#0A0812",
+  "background_color": "#162038",
+  "theme_color": "#162038",
   "icons": [
     {
       "src": "/Images/Core/app-icon-192.png",
