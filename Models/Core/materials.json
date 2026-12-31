@@ -1,0 +1,14 @@
+{
+  "_com_metal_srp_lit_none_white_clean_noedge": {
+    "kind": "object",
+    "color": [
+      0.8549,
+      0.851,
+      0.851
+    ]
+  },
+  "_cos_m": {
+    "kind": "object",
+    "texture": "Models/Core/_cos_t.png"
+  }
+}
