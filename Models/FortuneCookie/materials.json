@@ -1,0 +1,31 @@
+{
+  "_object_srp_lit_recv_gray": {
+    "kind": "object",
+    "color": [
+      0.7451,
+      0.7451,
+      0.7451
+    ]
+  },
+  "_com_spec_glass_srp_lit_none_paleblue": {
+    "kind": "glass",
+    "color": [
+      0.551,
+      0.6845,
+      0.7736
+    ],
+    "alpha": 0.3922,
+    "edgeColor": [
+      0.5618,
+      0.8338,
+      0.9528
+    ],
+    "edgeIntensity": 0.5,
+    "fresnelPower": 2,
+    "specColor": [
+      0.8588,
+      0.9569,
+      1
+    ]
+  }
+}
